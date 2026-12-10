@@ -126,7 +126,7 @@ function conditionItems(tokenId: string, bounds: BoundingBox, icons: ConditionIc
   });
 }
 
-// Sangue sul token di mostri, NPC e PG: lo vedono tutti, anche chi non vede i PF.
+// Sangue sul token di mostri e NPC: lo vedono tutti, anche chi non vede i PF.
 // 0 illeso o sopra metà, 1 sotto metà (sanguinante), 2 sotto un quarto, 3 a terra.
 export function bloodStage(hp: { current: number; max: number } | undefined): 0 | 1 | 2 | 3 {
   if (!hp || hp.max <= 0) return 0;
@@ -259,8 +259,7 @@ async function syncTokenStatus(): Promise<void> {
   await syncAttached(TOKEN_STATUS_META_KEY, desired);
   const bleeding = turns.hideTokenStats ? [] : tokens.flatMap((token) => {
     const turn = turnsByToken.get(token.id);
-    const pc = roomSheets.find((entry) => entry.kind === "pc" && entry.sheet.id === linkedCharacterId(token))?.sheet as CharacterSheet | undefined;
-    const stage = bloodStage(turn?.hp ?? pc?.combat.hp);
+    const stage = bloodStage(turn?.hp);
     return stage && (role === "GM" || (token.visible && !turn?.hidden)) ? [{ token, stage }] : [];
   });
   await syncAttached(TOKEN_BLOOD_META_KEY, new Map(await Promise.all(bleeding.map(async ({ token, stage }) => {
