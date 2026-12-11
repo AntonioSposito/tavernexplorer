@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type SyntheticEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type SyntheticEvent } from "react";
 import { ABILITY_LABELS, ABILITY_SHORT, ABILITY_TAGS, SKILL_ABILITIES, SKILL_LABELS, TOKEN_META_KEY } from "./constants";
 import { conditionRoll, isConcentration, rollSources, startConcentration, type D20Roll } from "./conditions";
 import { chatRollFormula, combineModes, roll, type RollResult } from "./dice";
@@ -874,7 +874,9 @@ function Messages({ messages, speakers, speakAs, setSpeakAs, playerName, draft, 
   useEffect(jumpToBottom, [filter]);
   // Chi invia vede il proprio messaggio anche se stava leggendo più in alto: l'effetto su lastId scorre quando arriva.
   const send = () => { jumpToBottom(); onSend(); };
-  useEffect(() => { if (stickRef.current) toBottom(); }, [lastId]);
+  // Layout effect: deve scorrere prima dell'evento scroll che il browser lancia quando il messaggio più vecchio esce dalla lista
+  // (limite di 100), altrimenti quell'evento la trova lontana dal fondo e la sgancia.
+  useLayoutEffect(() => { if (stickRef.current) toBottom(); }, [lastId]);
   useEffect(() => {
     const list = listRef.current;
     if (!list || typeof ResizeObserver === "undefined") return;
