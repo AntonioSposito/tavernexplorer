@@ -26,6 +26,10 @@ Preferenze decise con l'utente. Valgono per ogni modifica futura.
 - La tab Messaggi mostra i non letti, contando tutto ciò che compare in chat. Il contatore non sale se la chat è già aperta, anche in una finestra separata.
 - La barra non deve mai avere scroll orizzontale.
 
+## Card dei tiri
+
+- **Critico e 1 naturale solo col colore del numero** (verde e rosso), senza scritte accanto.
+
 ## Modo di lavorare
 
 - Il lavoro grande va diviso in fasi, con una verifica dopo ogni fase.

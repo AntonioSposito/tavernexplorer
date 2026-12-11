@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type SyntheticEvent } from "react";
 import { ABILITY_LABELS, ABILITY_SHORT, ABILITY_TAGS, SKILL_ABILITIES, SKILL_LABELS, TOKEN_META_KEY } from "./constants";
 import { conditionRoll, isConcentration, rollSources, startConcentration, type D20Roll } from "./conditions";
-import { combineModes, roll, type RollResult } from "./dice";
+import { chatRollFormula, combineModes, roll, type RollResult } from "./dice";
 import { decodeLegacy } from "./roll20Text";
 import { mergeMonsters } from "./monsterImport";
 import { canViewMessage, messageTime } from "./messageVisibility";
@@ -500,7 +500,14 @@ export default function App({ phone, onPhoneExit }: { phone?: PhoneSession; onPh
     if (!body) return;
     // Il box si svuota subito: publish aspetta anche il cloud, ma il messaggio compare già in chat.
     setDraft("");
-    try { await publish(makeMessage({ author: speaker?.name ?? player.name, characterId: speaker?.id, body, visibility })); }
+    const formula = chatRollFormula(body);
+    try {
+      if (formula) {
+        const result = roll(formula);
+        const rolled = buildRollCard("Tiro", formula, result, "normal");
+        await publish(makeMessage({ kind: "roll", author: speaker?.name ?? player.name, characterId: speaker?.id, title: rolled.title, body: rolled.body, card: rolled.card, formula: result.formula, total: result.total, dice: result.dice, visibility }));
+      } else await publish(makeMessage({ author: speaker?.name ?? player.name, characterId: speaker?.id, body, visibility }));
+    }
     catch (error) { setDraft((current) => current || body); if (OBR.isAvailable) await OBR.notification.show(error instanceof Error ? error.message : "Messaggio non inviato", "ERROR"); }
   }
 
@@ -880,7 +887,7 @@ function Messages({ messages, speakers, speakAs, setSpeakAs, playerName, draft, 
   return <div className="messages">
     <nav className="message-filters" aria-label="Filtra messaggi">{([ ["all", "Tutti"], ["everyone", "Pubblici"], ["gm", "GM"], ["self", "Personali"] ] as const).map(([id, label]) => <button key={id} className={filter === id ? "active" : ""} aria-pressed={filter === id} onClick={() => setFilter(id)}>{label}</button>)}</nav>
     <section className="message-list" ref={listRef} onScroll={onScroll} aria-live="polite">{shown.length === 0 && <div className="message-empty">Nessun messaggio in questa vista.</div>}{shown.map((message) => <article key={message.id} className={`message ${message.kind}${fresh.includes(message.id) ? " fresh" : ""}`}><header><strong className="message-author">{message.avatar && <img className="message-avatar" src={message.avatar} alt="" referrerPolicy="no-referrer"/>}<span>{message.author}{message.playerName && message.playerName !== message.author && <span className="message-player"> ({message.playerName})</span>}</span></strong><small>{messageTime(message.createdAt)} · {message.visibility === "everyone" ? "tutti" : message.visibility === "gm" ? "GM" : "solo io"}</small></header>{message.card ? <RollCardView card={message.card}/> : <>{message.title && <h3>{message.title}</h3>}<p>{message.body}</p>{message.kind === "roll" && <div className="roll-result"><span>{message.dice?.join(" + ")}</span><strong>{message.total}</strong></div>}</>}</article>)}{!atBottom && <button className="message-jump" aria-label="Vai all'ultimo messaggio" title="Vai all'ultimo messaggio" onClick={jumpToBottom}>↓</button>}</section>
-    <section className="composer"><textarea aria-label="Nuovo messaggio" value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (draft.trim()) send(); } }} placeholder="Scrivi un messaggio…"/><div><select aria-label="Parla come" value={speakAs} onChange={(event) => setSpeakAs(event.target.value)}><option value="">{playerName}</option>{speakers.map((sheet) => <option key={sheet.id} value={sheet.id}>{sheet.name}</option>)}</select><select aria-label="Destinatari" value={visibility} onChange={(event) => setVisibility(event.target.value as Visibility)}><option value="everyone">Tutti</option><option value="self">Solo io</option><option value="gm">Solo GM</option></select><button className="primary" disabled={!draft.trim()} onClick={send}>Invia</button></div>{visibility === "gm" && <small className="composer-note">Il GM deve avere l'estensione aperta almeno una volta per ricevere messaggi cifrati.</small>}</section>
+    <section className="composer"><textarea aria-label="Nuovo messaggio" value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (draft.trim()) send(); } }} placeholder="Scrivi un messaggio… (/roll 1d20+5 per tirare)"/><div><select aria-label="Parla come" value={speakAs} onChange={(event) => setSpeakAs(event.target.value)}><option value="">{playerName}</option>{speakers.map((sheet) => <option key={sheet.id} value={sheet.id}>{sheet.name}</option>)}</select><select aria-label="Destinatari" value={visibility} onChange={(event) => setVisibility(event.target.value as Visibility)}><option value="everyone">Tutti</option><option value="self">Solo io</option><option value="gm">Solo GM</option></select><button className="primary" disabled={!draft.trim()} onClick={send}>Invia</button></div>{visibility === "gm" && <small className="composer-note">Il GM deve avere l'estensione aperta almeno una volta per ricevere messaggi cifrati.</small>}</section>
   </div>;
 }
 

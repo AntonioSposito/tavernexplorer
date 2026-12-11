@@ -60,6 +60,11 @@ function withoutFloor(formula: string): { formula: string; floor: number; reroll
   return { formula: match[1] + formula.slice(match[0].length), floor: Number(/min(\d+)/i.exec(match[2])?.[1] ?? 0), reroll: /ro1/i.test(match[2]), flags: match[2].toLowerCase() };
 }
 
+// "/roll 1d20+5" o "/r 2d6" scritto in chat: la formula da tirare, altrimenti null.
+export function chatRollFormula(text: string): string | null {
+  return /^\/r(?:oll)?\s+(.+)$/is.exec(text.trim())?.[1].trim() ?? null;
+}
+
 export function roll(formula: string, mode: RollMode = "normal"): RollResult {
   const { formula: plain, floor, reroll, flags } = withoutFloor(formula);
   const clean = sanitizeFormula(plain);

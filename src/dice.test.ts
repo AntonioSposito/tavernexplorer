@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { roll, sanitizeFormula, supportsRollMode } from "./dice";
+import { chatRollFormula, roll, sanitizeFormula, supportsRollMode } from "./dice";
 
 describe("dice", () => {
   it("accetta la notazione supportata", () => {
@@ -56,5 +56,9 @@ describe("dice", () => {
     });
     expect(roll("d20+5", "advantage")).toMatchObject({ total: 20, dice: [5, 15] });
     vi.restoreAllMocks();
+  });
+
+  it("legge la formula di /roll e /r in chat", () => {
+    expect(["/roll 1d20+5", " /r 2d6 ", "/ROLL d20", "/roll", "/rollare 1d6", "ciao /roll 1d6"].map(chatRollFormula)).toEqual(["1d20+5", "2d6", "d20", null, null, null]);
   });
 });
