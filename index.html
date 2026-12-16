@@ -7,7 +7,7 @@
     <title>TavernExplorer</title>
     <!-- Prima del JavaScript: le tendine del token restano trasparenti, le finestre mostrano subito righe di caricamento. -->
     <script>
-      if (/[?&](token-menu|token-hp)/.test(location.search)) document.documentElement.classList.add("token-menu-page");
+      if (/[?&](token-menu|token-hp)\b/.test(location.search)) document.documentElement.classList.add("token-menu-page");
       // Tema scelto in Impostazioni (src/themes.ts): sfondo e righe di caricamento hanno già i suoi colori.
       try {
         var theme = JSON.parse(localStorage.getItem("it.tavernexplorer/theme/v1") || '"scuro"');
