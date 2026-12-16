@@ -86,6 +86,10 @@ vercel dev
   Il GM puo' avanzare o tornare al turno precedente, ritirare l'iniziativa e
   annotare condizioni con durata in round. Le condizioni scadono all'inizio
   del turno del combattente dopo il numero di round indicato.
+  Dal tasto **Effetti** di un partecipante si aggiungono anche le auree: cerchi
+  colorati intorno al token, con il raggio in ft misurato dal bordo del token.
+  Le gestisce chi può modificarne la scheda e le vedono tutti, tranne quelle dei
+  token nascosti. Togliendo il token dal turn order le sue auree spariscono.
 - Inventario comune: metadata della stanza Owlbear, con copia locale di sicurezza.
 - Note (Journal, come su Roll20): note e cartelle salvate nella libreria cloud
   della stanza. Solo il GM crea note e cartelle e le organizza, anche
@@ -234,7 +238,7 @@ La GitHub Action esegue build, lint e test su ogni push a `main` e sulle pull
 request. Il progetto Vercel collegato a GitHub pubblica automaticamente i push
 su `main`.
 
-## Limiti della versione 0.61.1
+## Limiti della versione 0.62.0
 
 - L'importatore richiede il blocco `normalized` di `roll20-sheet-export`.
 - Le formule ricavate dalle descrizioni vengono segnalate nelle note d'import.

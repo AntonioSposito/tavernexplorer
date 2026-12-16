@@ -43,3 +43,9 @@
 .turn-settings.active,.turn-settings:hover{color:hsl(var(--primary))}
 /* Effetti nella voce dei turni: stessa lista e stesso popup della scheda. */
 .turn-effects{display:grid;gap:.35rem;margin:.55rem 0}.turn-effects .effect-card{padding:.45rem .6rem;color:hsl(var(--foreground));background:hsl(var(--card))}
+.turn-effects h3{margin:0;font-size:.9rem}
+.aura-name{display:flex;align-items:center;gap:.4rem;min-width:0}.aura-name i{flex:none;width:.9rem;height:.9rem;border:1px solid hsl(var(--border));border-radius:50%}
+.aura-colors{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+.aura-colors button{width:1.8rem;height:1.8rem;padding:0;border:1px solid hsl(var(--border));border-radius:50%}
+.aura-colors button[aria-pressed=true]{outline:2px solid hsl(var(--foreground));outline-offset:2px}
+.aura-colors .aura-color{width:3.2rem;height:1.8rem;padding:.2rem}

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AuraList } from "./AuraList";
 import { asEffect, effectLabel, effectsTotal, isEffectOn } from "./effects";
 import { EffectList } from "./EffectsEditor";
 import { replaceTurnEntries, setTurnInitiative } from "./turns";
@@ -6,7 +7,7 @@ import type { ActionEntry, CharacterEffect, CharacterSheet, RollCard, TurnEntry,
 import { Dialog } from "./ui";
 
 
-// Effetti della voce: per un PG quelli della sua scheda, per mostri e NPC quelli del singolo token.
+// Effetti e auree della voce. Effetti: per un PG quelli della sua scheda, per mostri e NPC quelli del singolo token.
 // Li gestisce il GM e chi può modificare la scheda del PG o del mostro.
 function ConditionEditor({ entry, state, gm, onChange, pcEffects, onPcEffects, onShareEffect, canEditSheet }: { entry: TurnEntry; state: TurnState; gm: boolean; onChange: (state: TurnState) => void } & EffectProps) {
   const sheetEffects = entry.characterId ? pcEffects?.[entry.characterId] : undefined;
@@ -15,7 +16,13 @@ function ConditionEditor({ entry, state, gm, onChange, pcEffects, onPcEffects, o
     if (sheetEffects && entry.characterId) onPcEffects?.(entry.characterId, change);
     else onChange({ ...state, entries: state.entries.map((item) => item.id === entry.id ? { ...item, conditions: change((item.conditions ?? []).map(asEffect)) } : item) });
   };
-  return <div className="turn-effects"><EffectList effects={effects} editable={gm || (!!entry.characterId && !!canEditSheet?.(entry.characterId))} round={state.round} onChange={update} onShare={(item, card) => onShareEffect?.(entry, item, card)}/></div>;
+  const editable = gm || (!!entry.characterId && !!canEditSheet?.(entry.characterId));
+  const share = (item: ActionEntry, card: RollCard) => onShareEffect?.(entry, item, card);
+  return <>
+    <div className="turn-effects"><EffectList effects={effects} editable={editable} round={state.round} onChange={update} onShare={share}/></div>
+    {/* Le auree stanno nella voce anche per i PG: senza token non c'è dove disegnarle. */}
+    {entry.tokenId && <div className="turn-effects"><h3>Auree</h3><AuraList auras={entry.auras ?? []} editable={editable} onShare={share} onChange={(auras) => onChange({ ...state, entries: state.entries.map((item) => item.id === entry.id ? { ...item, auras } : item) })}/></div>}
+  </>;
 }
 
 interface EffectProps {
@@ -25,7 +32,7 @@ interface EffectProps {
   onShareEffect?: (entry: TurnEntry, item: ActionEntry, card: RollCard) => void;
   // Gli effetti di PG e mostri li gestisce chi può modificarne la scheda, anche senza il permesso sui turni.
   canEditSheet?: (characterId: string) => boolean;
-  // Salva gli effetti di mostri e NPC senza il controllo del permesso sui turni (di base onChange).
+  // Salva gli effetti di mostri e NPC, e le auree, senza il controllo del permesso sui turni (di base onChange).
   onMonsterEffects?: (state: TurnState) => void;
 }
 
@@ -78,11 +85,11 @@ export function TurnOrder({ state, canManage, images, onChange, onNext, onPrevio
             {effectsShown && (() => { const shown = ((entry.characterId && pcEffects?.[entry.characterId]) || entry.conditions || []).filter(isEffectOn); return shown.length > 0 && <small>{shown.map(effectLabel).join(" · ")}</small>; })()}
           </div>
           {canManage ? <input className="turn-initiative-input" aria-label={`Iniziativa di ${entry.name}`} type="number" value={entry.initiative} onChange={(event) => onChange(setTurnInitiative(state, entry.id, Number(event.target.value) || 0))}/> : <strong className="turn-initiative">{entry.initiative}</strong>}
-          {effectsShown && <button className="turn-effects-open" aria-label={`Effetti di ${entry.name}`} title="Effetti e condizioni" onClick={() => setEffectsId(entry.id)}>Effetti</button>}
+          {effectsShown && <button className="turn-effects-open" aria-label={`Effetti di ${entry.name}`} title="Effetti, condizioni e auree" onClick={() => setEffectsId(entry.id)}>Effetti</button>}
         </div>
       </article>; })}
     </section>
-    <Dialog open={!!effectsEntry} title={effectsEntry?.name ?? ""} description="Effetti e condizioni" onClose={() => setEffectsId(null)}>{effectsEntry && <div className="action-form"><ConditionEditor entry={effectsEntry} state={state} gm={showMonsterEffects} onChange={onMonsterEffects ?? onChange} pcEffects={pcEffects} onPcEffects={onPcEffects} onShareEffect={onShareEffect} canEditSheet={canEditSheet}/></div>}</Dialog>
+    <Dialog open={!!effectsEntry} title={effectsEntry?.name ?? ""} description="Effetti, condizioni e auree" onClose={() => setEffectsId(null)}>{effectsEntry && <div className="action-form"><ConditionEditor entry={effectsEntry} state={state} gm={showMonsterEffects} onChange={onMonsterEffects ?? onChange} pcEffects={pcEffects} onPcEffects={onPcEffects} onShareEffect={onShareEffect} canEditSheet={canEditSheet}/></div>}</Dialog>
     {editing && canManage && <div className="turn-tools">
       {onOpenForPlayers && <button onClick={onOpenForPlayers}>Apri il turn order ai giocatori ↗</button>}
       {onAttach && <button onClick={onAttach} disabled={!active}>Collega scheda e token selezionato</button>}

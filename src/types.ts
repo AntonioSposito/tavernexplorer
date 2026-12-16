@@ -316,7 +316,11 @@ export interface TurnEntry {
   // Solo mostri e NPC: PF attuali e CA del token (i PG li prendono dalla scheda).
   hp?: { current: number; max: number };
   ac?: number;
+  auras?: TokenAura[];
 }
+
+// Aura circolare intorno al token: raggio in ft dal bordo del token (Emanation 2024), colore esadecimale.
+export interface TokenAura { id: string; name: string; radius: number; color: string }
 
 // Effetto del singolo token. Le condizioni salvate prima hanno solo nome e durata: valgono attive e senza modificatori.
 export type TurnCondition = Pick<CharacterEffect, "id" | "name" | "remainingRounds" | "lastTickRound"> & Partial<CharacterEffect>;

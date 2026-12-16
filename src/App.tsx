@@ -530,7 +530,7 @@ export default function App({ phone, onPhoneExit }: { phone?: PhoneSession; onPh
     catch { setSyncNotice(`Memoria del browser piena: il bestiario non è salvato su questo browser. ${gmToken ? "Resta nel cloud e torna al prossimo aggiornamento." : "Collega il token GM in Permessi per tenerlo nel cloud."}`); }
   }
 
-  // effectsOnly: solo effetti di mostri e NPC, che chi può modificare il mostro cambia anche senza permesso sui turni.
+  // effectsOnly: solo effetti di mostri e NPC e auree, che chi può modificare la scheda cambia anche senza permesso sui turni.
   async function changeTurns(next: TurnState, effectsOnly = false): Promise<boolean> {
     if (!effectsOnly && player.role !== "GM" && !permissions.playersManageTurns) return false;
     // Sul telefono si aggiorna subito: la rete rallenterebbe i campi numerici dei PF.

@@ -134,3 +134,47 @@ it("i giocatori vedono effetti e PF solo dei mostri che possono vedere o modific
   await act(async () => document.querySelector<HTMLButtonElement>('.ui-dialog [aria-label="Chiudi"]')!.click());
   await act(async () => root.unmount());
 });
+
+it("auree: si creano, modificano ed eliminano nel popup, solo da chi può modificare la scheda", async () => {
+  Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", { configurable: true, value: true });
+  const aura = { id: "a", name: "Aura of Protection", radius: 10, color: "#8b5cf6" };
+  const state: TurnState = { round: 1, activeIndex: 0, entries: [
+    { id: "pc", name: "Ada", initiative: 15, characterId: "ada", tokenId: "t1", auras: [aura] },
+    { id: "other", name: "Bob", initiative: 12, characterId: "bob", tokenId: "t2", auras: [aura] },
+  ] };
+  const onChange = vi.fn();
+  const onMonsterEffects = vi.fn();
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  await act(async () => root.render(<TurnOrder state={state} canManage={false} images={{}} onChange={onChange} onMonsterEffects={onMonsterEffects} onNext={() => undefined} onPrevious={() => undefined} active={null}
+    pcEffects={{ ada: [], bob: [] }} onPcEffects={() => undefined} canEditSheet={(id) => id === "ada"}/>));
+  const click = (selector: string, text?: string) => act(async () => [...document.querySelectorAll<HTMLButtonElement>(selector)].find((button) => !text || button.textContent === text)!.click());
+  const type = (label: string, value: string) => act(async () => { const input = document.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value); input.dispatchEvent(new Event("input", { bubbles: true })); });
+  const saved = () => onMonsterEffects.mock.lastCall?.[0].entries[0].auras;
+
+  await click('[aria-label="Effetti di Ada"]');
+  await click(".ui-dialog button", "Aggiungi aura");
+  await type("Nome aura", "Spirit Guardians");
+  await type("Raggio aura", "15");
+  await click('.ui-dialog [aria-label="Rosso"]');
+  expect(document.querySelector('.ui-dialog [aria-label="Rosso"]')!.getAttribute("aria-pressed")).toBe("true");
+  await click(".ui-dialog button", "Salva");
+  expect(saved()).toEqual([aura, expect.objectContaining({ name: "Spirit Guardians", radius: 15, color: "#ef4444" })]);
+  await click('[aria-label="Modifica Aura of Protection"]');
+  // Senza raggio non c'è niente da disegnare.
+  await type("Raggio aura", "");
+  expect([...document.querySelectorAll<HTMLButtonElement>(".ui-dialog button")].find((button) => button.textContent === "Salva")!.disabled).toBe(true);
+  await type("Raggio aura", "30");
+  await click(".ui-dialog button", "Salva");
+  expect(saved()).toEqual([{ ...aura, radius: 30 }]);
+  await click('[aria-label="Modifica Aura of Protection"]');
+  await click(".ui-dialog button", "Elimina");
+  expect(saved()).toEqual([]);
+  expect(onChange).not.toHaveBeenCalled();
+
+  await click('.ui-dialog [aria-label="Chiudi"]');
+  await click('[aria-label="Effetti di Bob"]');
+  expect(document.querySelector('[aria-label="Mostra in chat Aura of Protection"]')).not.toBeNull();
+  expect(document.querySelector('[aria-label="Modifica Aura of Protection"]')).toBeNull();
+  await act(async () => root.unmount());
+});

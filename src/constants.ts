@@ -92,5 +92,7 @@ export const SKILL_ABILITIES: Record<string, string> = {
 };
 // Sangue disegnato in locale sui token feriti di mostri, NPC e PG.
 export const TOKEN_BLOOD_META_KEY = `${EXTENSION_ID}/token-blood`;
+// Auree circolari disegnate in locale intorno ai token del turn order.
+export const TOKEN_AURA_META_KEY = `${EXTENSION_ID}/token-aura`;
 // Tema scelto da chi usa questo browser (anche index.html lo legge, prima del CSS).
 export const STORAGE_THEME = `${EXTENSION_ID}/theme/v1`;

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it, vi } from "vitest";
-import { STORAGE_MONSTERS, TOKEN_META_KEY, TOKEN_STATS_META_KEY, TOKEN_STATUS_META_KEY } from "./constants";
+import { STORAGE_MONSTERS, TOKEN_AURA_META_KEY, TOKEN_META_KEY, TOKEN_STATS_META_KEY, TOKEN_STATUS_META_KEY } from "./constants";
 import { importRoll20 } from "./importer";
 import type { CloudSheet, MonsterSheet, TurnEntry } from "./types";
 
@@ -9,6 +9,7 @@ const scene = vi.hoisted(() => ({
   turns: { round: 1, activeIndex: 0, entries: [] } as { round: number; activeIndex: number; entries: unknown[]; hideTokenStats?: boolean },
   tokens: [] as Array<{ id: string; layer: string; visible: boolean; position: { x: number; y: number }; metadata: Record<string, unknown> }>,
   local: [] as Array<{ id: string; type?: string; metadata: Record<string, unknown>; text?: { plainText: string }; width?: number; style?: { fillColor: string } }>,
+  scale: { raw: "5ft", parsed: { multiplier: 5, unit: "ft", digits: 0 } },
   listeners: [] as Array<() => void>,
 }));
 const filtered = <T,>(items: T[], filter?: (item: T) => boolean) => filter ? items.filter(filter) : items;
@@ -25,7 +26,7 @@ vi.mock("@owlbear-rodeo/sdk", async (original) => {
     room: { id: "r1", onMetadataChange: (callback: () => void) => { scene.listeners.push(callback); } },
     player: { getRole: async () => scene.role, getName: async () => "Marco" },
     scene: {
-      isReady: async () => true, onReadyChange: () => undefined, grid: { getDpi: async () => 150 },
+      isReady: async () => true, onReadyChange: () => undefined, grid: { getDpi: async () => 150, getScale: async () => scene.scale },
       items: { getItems: async (filter?: (item: unknown) => boolean) => filtered(scene.tokens, filter), getItemBounds: async () => ({ min: { x: 0, y: 0 }, max: { x: 100, y: 100 }, width: 100, height: 100, center: { x: 50, y: 50 } }), onChange: () => undefined },
       local: {
         getItems: async (filter?: (item: unknown) => boolean) => filtered(scene.local, filter),
@@ -38,7 +39,7 @@ vi.mock("@owlbear-rodeo/sdk", async (original) => {
 });
 vi.mock("./obr", () => ({ getTurnState: async () => scene.turns, onSheetsChanged: () => () => undefined }));
 
-beforeEach(() => { localStorage.clear(); scene.role = "GM"; scene.turns = { round: 1, activeIndex: 0, entries: [] }; scene.tokens = []; scene.local = []; });
+beforeEach(() => { localStorage.clear(); scene.role = "GM"; scene.turns = { round: 1, activeIndex: 0, entries: [] }; scene.tokens = []; scene.local = []; scene.listeners = []; });
 
 const pc = () => {
   const sheet = importRoll20({ character: { name: "Ada" }, normalized: { identity: { character_name: "Ada" } } });
@@ -183,4 +184,33 @@ it("l'icona dell'Indebolimento ha il livello nel badge", async () => {
 it("sangue sul token: sotto metà, sotto un quarto, a terra", async () => {
   const { bloodStage } = await import("./tokenStatus");
   expect([undefined, { current: 10, max: 10 }, { current: 6, max: 10 }, { current: 5, max: 10 }, { current: 2, max: 10 }, { current: 0, max: 10 }].map(bloodStage)).toEqual([0, 0, 0, 1, 2, 3]);
+});
+
+it("disegna le auree dal bordo del token: le vedono tutti, tranne quelle dei token nascosti ai giocatori", async () => {
+  const { setupTokenStatus } = await import("./tokenStatus");
+  vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ sheets: [] })));
+  const token = (id: string, visible: boolean) => ({ id, layer: "CHARACTER", visible, position: { x: 50, y: 50 }, metadata: {} });
+  scene.tokens = [token("t-ada", true), token("t-spy", false)];
+  const aura = { id: "a", name: "Aura of Protection", radius: 10, color: "#ff0000" };
+  const turn = (id: string, auras: TurnEntry["auras"]): TurnEntry => ({ id, name: id, initiative: 1, tokenId: id, auras });
+  scene.turns = { ...scene.turns, hideTokenStats: true, entries: [turn("t-ada", [aura, { ...aura, id: "b", radius: 30 }]), turn("t-spy", [aura])] };
+  setupTokenStatus();
+  const widths = (tokenId: string) => scene.local.filter((item) => (item.metadata[TOKEN_AURA_META_KEY] as { tokenId?: string } | undefined)?.tokenId === tokenId).map((item) => item.width);
+  const refresh = () => scene.listeners.forEach((callback) => callback());
+  // Token largo 100, 30 px per piede: 100 + 2 × 10 × 30 e 100 + 2 × 30 × 30.
+  await vi.waitFor(() => expect(widths("t-ada")).toEqual([700, 1900]));
+  await vi.waitFor(() => expect(widths("t-spy")).toEqual([700]));
+
+  scene.role = "PLAYER";
+  refresh();
+  await vi.waitFor(() => expect(widths("t-spy")).toEqual([]));
+  expect(widths("t-ada")).toEqual([700, 1900]);
+
+  // Tolta un'aura resta l'altra; fuori dai turni non ne resta nessuna.
+  scene.turns = { ...scene.turns, entries: [turn("t-ada", [aura])] };
+  refresh();
+  await vi.waitFor(() => expect(widths("t-ada")).toEqual([700]));
+  scene.turns = { ...scene.turns, entries: [] };
+  refresh();
+  await vi.waitFor(() => expect(widths("t-ada")).toEqual([]));
 });

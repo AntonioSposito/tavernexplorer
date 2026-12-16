@@ -1,5 +1,5 @@
 import OBR, { buildPath, buildShape, buildText, Command, type BoundingBox, type Item } from "@owlbear-rodeo/sdk";
-import { TOKEN_BLOOD_META_KEY, TOKEN_STATS_META_KEY, TOKEN_STATUS_META_KEY } from "./constants";
+import { TOKEN_AURA_META_KEY, TOKEN_BLOOD_META_KEY, TOKEN_STATS_META_KEY, TOKEN_STATUS_META_KEY } from "./constants";
 import { effectEmoji, exhaustionLevel } from "./conditions";
 import { armorClass, effectiveSheet, effectsTotal, isEffectOn } from "./effects";
 import { canViewCloudSheet } from "./cloudSheets";
@@ -7,7 +7,7 @@ import { getTurnState, onSheetsChanged, setTurnState } from "./obr";
 import { storage } from "./storage";
 import { linkedCharacterId } from "./tokenTurns";
 import { fillTurnStats } from "./turnStats";
-import type { CharacterEffect, CharacterSheet, CloudSheet, MonsterSheet, TurnEntry, TurnState } from "./types";
+import type { CharacterEffect, CharacterSheet, CloudSheet, MonsterSheet, TokenAura, TurnEntry, TurnState } from "./types";
 
 // Icone degli effetti attivi in alto a sinistra del token: della scheda per i PG (anche fuori dai turni), del token per gli altri.
 // Le condizioni hanno un'emoji, gli altri effetti le prime due lettere; oltre MAX_ICONS l'ultima icona è "+N".
@@ -173,6 +173,16 @@ function bloodItems(tokenId: string, bounds: BoundingBox, stage: 1 | 2 | 3, sig:
   return items;
 }
 
+// Cerchi sotto i token (strato DRAWING), così non ne cambiano il colore. foot: pixel della scena per un piede.
+function auraItems(tokenId: string, bounds: BoundingBox, auras: TokenAura[], sig: string, foot: number): Item[] {
+  return auras.map((aura) => {
+    const size = Math.max(bounds.width, bounds.height) + aura.radius * foot * 2;
+    return buildShape().shapeType("CIRCLE").width(size).height(size).position(bounds.center)
+      .fillColor(aura.color).fillOpacity(0.15).strokeColor(aura.color).strokeOpacity(0.8).strokeWidth(foot * 0.2)
+      .attachedTo(tokenId).layer("DRAWING").locked(true).disableHit(true).metadata({ [TOKEN_AURA_META_KEY]: { tokenId, sig } }).build();
+  });
+}
+
 // Elementi locali attaccati ai token, marcati con key → { tokenId, sig }: un token resta com'è solo se tutti i suoi
 // elementi hanno la firma voluta, altrimenti si ricrea.
 async function syncAttached(key: string, desired: Map<string, { sig: string; build: () => Item[] }>): Promise<void> {
@@ -268,6 +278,18 @@ async function syncTokenStatus(): Promise<void> {
     const bounds = await boundsOf(token.id);
     const sig = JSON.stringify([stage, Math.round(bounds.width), Math.round(bounds.height)]);
     return [token.id, { sig, build: () => bloodItems(token.id, bounds, stage, sig) }] as const;
+  }))));
+  const { multiplier, unit } = (await OBR.scene.grid.getScale()).parsed;
+  // Una casella vale 5 ft, salvo una scala in piedi diversa impostata nella scena.
+  const foot = cell / (/^f/i.test(unit) && multiplier > 0 ? multiplier : 5);
+  const surrounded = tokens.flatMap((token) => {
+    const turn = turnsByToken.get(token.id);
+    return turn?.auras?.length && (role === "GM" || (token.visible && !turn.hidden)) ? [{ token, auras: turn.auras }] : [];
+  });
+  await syncAttached(TOKEN_AURA_META_KEY, new Map(await Promise.all(surrounded.map(async ({ token, auras }) => {
+    const bounds = await boundsOf(token.id);
+    const sig = JSON.stringify([auras.map(({ radius, color }) => [radius, color]), Math.round(bounds.width), Math.round(bounds.height), foot]);
+    return [token.id, { sig, build: () => auraItems(token.id, bounds, auras, sig, foot) }] as const;
   }))));
 }
 
