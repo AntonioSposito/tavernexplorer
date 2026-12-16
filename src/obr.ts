@@ -203,7 +203,7 @@ export async function showRollsOnMap(rolls: Array<{ characterId: string; label: 
   setTimeout(() => { void OBR.scene.items.deleteItems(texts.map((text) => text.id)).catch(() => undefined); }, 6000);
 }
 
-export { getFloatingPanelPosition, getFloatingPanelSize, openFloatingPanel, openPanelForPlayers, resizeFloatingPanel, type PanelSize } from "./floatingPanels";
+export { clearRaisedState, getFloatingPanelPosition, getFloatingPanelSize, getRaisedState, getScreenSize, openFloatingPanel, openPanelForPlayers, raiseFloatingPanel, resizeFloatingPanel, type PanelSize } from "./floatingPanels";
 
 export async function getPartyMembers(): Promise<Array<{ id: string; name: string; role: "GM" | "PLAYER" }>> {
   if (!OBR.isAvailable) return [];

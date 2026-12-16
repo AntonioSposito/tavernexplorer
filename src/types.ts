@@ -1,6 +1,7 @@
 export type RollMode = "normal" | "advantage" | "disadvantage";
 export type Visibility = "everyone" | "self" | "gm";
 export type AppTab = "sheet" | "turns" | "messages" | "notes" | "library" | "compendium" | "shared" | "settings";
+export type SheetTab = "main" | "actions" | "spells" | "inventory" | "traits" | "bio" | "options";
 export interface PermissionSettings { playersEditInventory: boolean; playersImportContent: boolean; playersManageTurns: boolean }
 
 export interface AbilityStat {

@@ -28,7 +28,8 @@ import { ArmorClassControl } from "./ArmorClassControl";
 import { CatalogDialog } from "./CatalogDialog";
 import { EntryIcon } from "./EntryIcon";
 import { COIN_LABELS, COINS } from "./coins";
-import { ChatIcon, EditIcon } from "./icons";
+import { BringFrontIcon, ChatIcon, EditIcon } from "./icons";
+import { screenScale, trackScreenScale } from "./screenScale";
 import { InventoryPanel } from "./InventoryPanel";
 import { DefensesPanel } from "./DefensesPanel";
 import { ProficiencyPanel } from "./ProficiencyPanel";
@@ -61,17 +62,16 @@ import { Alert, Button, Card, Dialog, Input, Select, Skeleton, Spinner } from ".
 import { ThemePicker } from "./ThemePicker";
 import {
   DEFAULT_PERMISSIONS, OBR, setCharacterTokensInitiative, addSelectedTokenToTurns, broadcastMessage, getPermissions, getPlayerInfo, getTurnState,
-  getSharedInventory, highlightToken, notifySheetsChanged, onSheetsChanged, getPartyMembers, onBroadcastMessage, onPermissionsChange, onSharedInventoryChange, onTurnStateChange, getFloatingPanelPosition, getFloatingPanelSize, getTokenImages, openFloatingPanel, pickOwlbearImage, openPanelForPlayers, resizeFloatingPanel, type PanelSize, setActiveCharacter, setPermissions, setSharedInventory, setTurnState, showRollOnMap, uploadMonsterTokens,
+  getSharedInventory, highlightToken, notifySheetsChanged, onSheetsChanged, getPartyMembers, onBroadcastMessage, onPermissionsChange, onSharedInventoryChange, onTurnStateChange, clearRaisedState, getFloatingPanelPosition, getFloatingPanelSize, getRaisedState, getScreenSize, getTokenImages, openFloatingPanel, raiseFloatingPanel, pickOwlbearImage, openPanelForPlayers, resizeFloatingPanel, type PanelSize, setActiveCharacter, setPermissions, setSharedInventory, setTurnState, showRollOnMap, uploadMonsterTokens,
 } from "./obr";
 import { initiativeRoll } from "./initiative";
 import { TOKEN_ACTIONS_ID, TOKEN_SHEET_SECTIONS, type TokenSheetSection } from "./tokenMenuActions";
-import type { ActionEntry, ResourceCounter, StatModifier, TraitEntry, AppTab, CharacterEffect, CharacterSheet, ChatMessage, JournalFolder, MonsterSheet, PermissionSettings, CloudSheet, Roll20Export, RollCard, RollMode, SharedInventoryItem, SpellEntry, TavernPack, TurnState, Visibility } from "./types";
+import type { ActionEntry, SheetTab, ResourceCounter, StatModifier, TraitEntry, AppTab, CharacterEffect, CharacterSheet, ChatMessage, JournalFolder, MonsterSheet, PermissionSettings, CloudSheet, Roll20Export, RollCard, RollMode, SharedInventoryItem, SpellEntry, TavernPack, TurnState, Visibility } from "./types";
 
 // Senza gli avvisi broadcast di Owlbear il telefono rilegge le schede più spesso.
 const PHONE_POLL_MS = 15_000;
 const CHAT_POLL_MS = 15_000;
 const TAB_LABELS: Record<AppTab, string> = { sheet: "Scheda", turns: "Turni", messages: "Messaggi", notes: "Note", compendium: "Bestiario", shared: "Inventario comune", library: "Libreria", settings: "Impostazioni" };
-type SheetTab = "main" | "actions" | "spells" | "inventory" | "traits" | "bio" | "options";
 const SHEET_TAB_LABELS: Record<SheetTab, string> = { main: "Base", actions: "Azioni", spells: "Magia", inventory: "Zaino", traits: "Tratti", bio: "Bio", options: "Modifica" };
 
 const signed = (value: number) => `${value >= 0 ? "+" : ""}${value}`;
@@ -104,6 +104,9 @@ export default function App({ phone, onPhoneExit }: { phone?: PhoneSession; onPh
   // Finestra del menu del token: una sola parte della scheda (azioni, magia, risorse, prove, TS o abilità), senza maniglie (si chiude cliccando fuori).
   const sectionParam = new URLSearchParams(window.location.search).get("section");
   const section = floatingView === "sheet" && sectionParam && Object.hasOwn(TOKEN_SHEET_SECTIONS, sectionParam) ? sectionParam as TokenSheetSection : undefined;
+  // Finestra chiusa e riaperta per passare davanti: riprende da dove era.
+  const [raised] = useState(() => floatingView && !section ? getRaisedState(floatingView) : null);
+  useEffect(() => { if (floatingView && !section) clearRaisedState(floatingView); }, [floatingView, section]);
   const [library, setLibrary] = useState<LibraryState>({ entries: [], offline: false, conflict: null, loading: true });
   const libraryRef = useRef<ReturnType<typeof createCloudLibrary> | null>(null);
   const characters = useMemo(() => library.entries.flatMap((entry) => entry.kind === "pc" ? [entry.sheet] : []), [library.entries]);
@@ -118,7 +121,7 @@ export default function App({ phone, onPhoneExit }: { phone?: PhoneSession; onPh
   const [sharedInventory, setSharedInventoryState] = useState<SharedInventoryItem[]>(storage.sharedInventory.get());
   const [permissions, setPermissionState] = useState<PermissionSettings>(DEFAULT_PERMISSIONS);
   const [partyMembers, setPartyMembers] = useState<Array<{ id: string; name: string; role: "GM" | "PLAYER" }>>([]);
-  const [selectedMonsterId, setSelectedMonsterId] = useState<string | null>(null);
+  const [selectedMonsterId, setSelectedMonsterId] = useState<string | null>(raised?.selectedMonsterId ?? null);
   const [pendingMonsters, setPendingMonsters] = useState<MonsterSheet[]>([]);
   const [tokenNotice, setTokenNotice] = useState("");
   // Scheda del token non ancora tra quelle caricate: si apre appena arriva dal cloud.
@@ -130,15 +133,15 @@ export default function App({ phone, onPhoneExit }: { phone?: PhoneSession; onPh
   // Solo dentro Owlbear: fino alla prima lettura dei metadati il turn order mostra lo skeleton.
   const [turnsLoading, setTurnsLoading] = useState(() => OBR.isAvailable && !phone);
   const [tokenImages, setTokenImages] = useState<Record<string, string>>({});
-  const [tab, setTab] = useState<AppTab>(floatingView ?? "sheet");
+  const [tab, setTab] = useState<AppTab>(raised?.tab ?? floatingView ?? "sheet");
   const [tabsOnTop, setTabsOnTop] = useState(() => !!phone && storage.phoneTabsOnTop.get());
-  const [sheetTab, setSheetTab] = useState<SheetTab>(section === "actions" || section === "spells" ? section : "main");
+  const [sheetTab, setSheetTab] = useState<SheetTab>(section === "actions" || section === "spells" ? section : raised?.sheetTab ?? "main");
   const [rollMode, setRollMode] = useState<RollMode>("normal");
   const [visibility, setVisibility] = useState<Visibility>("everyone");
   // Tiri e condivisioni dei mostri: separati da quelli del personaggio, di default solo al GM.
   const [monsterRoll, setMonsterRoll] = useState<MonsterRoll>({ mode: "normal", visibility: "gm" });
   const [player, setPlayer] = useState({ id: "preview", name: "Giocatore", role: "PLAYER" as "GM" | "PLAYER" });
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(raised?.draft ?? "");
   const [messagesSeenAt, setMessagesSeenAt] = useState(storage.messagesSeen.get);
   const fileRef = useRef<HTMLInputElement>(null);
   const contentRef = useRef<HTMLInputElement>(null);
@@ -209,7 +212,7 @@ export default function App({ phone, onPhoneExit }: { phone?: PhoneSession; onPh
       getPermissions().then(setPermissionState);
       getPartyMembers().then(setPartyMembers);
       const tokenId = new URLSearchParams(window.location.search).get("token");
-      if (tokenId) void OBR.scene.items.getItems([tokenId]).then(async (items) => {
+      if (tokenId && !raised) void OBR.scene.items.getItems([tokenId]).then(async (items) => {
         const token = items[0];
         if (!token) { setTokenNotice("Il token selezionato non è più nella scena."); return; }
         const linkedId = (token.metadata[TOKEN_META_KEY] as { characterId?: string } | undefined)?.characterId;
@@ -233,7 +236,7 @@ export default function App({ phone, onPhoneExit }: { phone?: PhoneSession; onPh
       cleanup = () => { stopTurns(); stopMessages(); stopInventory(); stopPermissions(); stopMembers(); stopLibrary(); };
     });
     return () => { disposed = true; cleanup(); };
-  }, [floatingView, phone]);
+  }, [floatingView, phone, raised]);
 
   // Owlbear non raggiunge il telefono: la chat si rilegge dal cloud (solo la finestra principale; i pannelli la seguono da storage).
   const chatRoom = () => phone?.room ?? (OBR.isReady ? OBR.room.id : null);
@@ -295,11 +298,11 @@ export default function App({ phone, onPhoneExit }: { phone?: PhoneSession; onPh
   // alfabetico che il giocatore può modificare, altrimenti la prima in ordine alfabetico.
   useEffect(() => {
     if (sortedCharacters.some((sheet) => sheet.id === activeId)) return;
-    const lastId = storage.lastSheet.get();
+    const lastId = raised?.activeId ?? storage.lastSheet.get();
     const editable = (id: string) => library.entries.some((entry) => entry.sheet.id === id && canEditCloudSheet(entry, player));
     const next = sortedCharacters.find((sheet) => sheet.id === lastId) ?? sortedCharacters.find((sheet) => editable(sheet.id)) ?? sortedCharacters[0];
     setActiveId(next?.id ?? null);
-  }, [sortedCharacters, activeId, library.entries, player]);
+  }, [sortedCharacters, activeId, library.entries, player, raised]);
   useEffect(() => { if (activeId && !floatingView) storage.lastSheet.set(activeId); }, [activeId, floatingView]);
   // Bestiario e permessi sono riservati al GM: chi non lo è torna alla scheda.
   const turnTokenIds = turns.entries.flatMap((entry) => entry.tokenId ? [entry.tokenId] : []).join(",");
@@ -551,7 +554,10 @@ export default function App({ phone, onPhoneExit }: { phone?: PhoneSession; onPh
   useEffect(() => { if (tab !== "messages") return; const latest = Math.max(messagesSeenAt, ...visibleMessages.map((message) => message.createdAt)); if (latest > messagesSeenAt) { setMessagesSeenAt(latest); storage.messagesSeen.set(latest); } }, [tab, visibleMessages, messagesSeenAt]);
 
   return <div className="app">
-    {floatingView && !section && <FloatingHandle view={floatingView}/>}
+    {floatingView && !section && <FloatingHandle view={floatingView} onRaise={(token, size) => { void runAction(async () => {
+      if (libraryRef.current && !await libraryRef.current.saveNow()) throw new Error("Modifiche non ancora salvate: riprova tra poco");
+      await raiseFloatingPanel(floatingView, token, size, { tab, activeId, sheetTab, selectedMonsterId, draft });
+    }); }}/>}
     {OBR.isAvailable && !section && (floatingView ? <ResizeHandle panel={floatingView}/> : !new URLSearchParams(window.location.search).has("token") && <ResizeHandle/>)}
     {!floatingView && <>
     <header className="topbar">
@@ -608,28 +614,39 @@ export default function App({ phone, onPhoneExit }: { phone?: PhoneSession; onPh
   </div>;
 }
 
-function FloatingHandle({ view }: { view: AppTab }) {
+function FloatingHandle({ view, onRaise }: { view: AppTab; onRaise: (token: string | undefined, size: PanelSize) => void }) {
   const token = new URLSearchParams(window.location.search).get("token") ?? undefined;
   // Coordinate schermo: il popover si muove sotto il puntatore, quelle client restano ferme.
-  const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null); const frame = useRef(0);
-  const position = (event: ReactPointerEvent) => drag.current ? { left: Math.max(0, Math.round(drag.current.left + event.screenX - drag.current.x)), top: Math.max(0, Math.round(drag.current.top + event.screenY - drag.current.y)) } : null;
+  const drag = useRef<{ x: number; y: number; left: number; top: number; scale: number; screen: ReturnType<typeof getScreenSize>; moved?: boolean } | null>(null); const frame = useRef(0);
+  useEffect(trackScreenScale, []);
+  // Sotto i 4 px è un clic, non un trascinamento: riaprire la finestra annullerebbe il doppio clic che la riduce.
+  const position = (event: ReactPointerEvent) => {
+    // Tasto già rilasciato fuori dalla finestra: senza questo resterebbe incollata al mouse.
+    if (event.type === "pointermove" && !event.buttons) drag.current = null;
+    const start = drag.current; if (!start) return null;
+    const dx = event.screenX - start.x; const dy = event.screenY - start.y;
+    if (!start.moved && Math.hypot(dx, dy) < 4) return null;
+    start.moved = true;
+    return { left: Math.max(0, Math.round(start.left + dx / start.scale)), top: Math.max(0, Math.round(start.top + dy / start.scale)) };
+  };
   // Spostando si tengono le dimensioni attuali, così una finestra ridotta resta ridotta.
   const current = () => ({ width: window.innerWidth, height: window.innerHeight });
   // Doppio clic sul nome: riduce la finestra alla sola barra o la riporta alle dimensioni salvate.
-  const toggleCollapsed = (bar: HTMLElement) => void resizeFloatingPanel(view, window.innerHeight > bar.offsetHeight + 4 ? { width: window.innerWidth, height: bar.offsetHeight } : getFloatingPanelSize(view));
-  return <div className="floating-handle" title="Doppio clic per ridurre o espandere" onDoubleClick={(event) => { if (!(event.target as HTMLElement).closest("button")) toggleCollapsed(event.currentTarget); }} onPointerDown={(event) => { if ((event.target as HTMLElement).closest("button")) return; drag.current = { x: event.screenX, y: event.screenY, ...getFloatingPanelPosition(view) }; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={(event) => { const next = position(event); if (!next) return; cancelAnimationFrame(frame.current); frame.current = requestAnimationFrame(() => void openFloatingPanel(view, next, token, current())); }} onPointerUp={(event) => { const next = position(event); if (!next) return; event.currentTarget.releasePointerCapture(event.pointerId); drag.current = null; cancelAnimationFrame(frame.current); void openFloatingPanel(view, next, token, current()); }}><span>⠿ {TAB_LABELS[view]}{import.meta.env.DEV && <span className="dev-badge">DEV</span>}</span><Button variant="ghost" aria-label="Chiudi pannello" onClick={() => void OBR.popover.close(`it.tavernexplorer/${view}-panel`)}>×</Button></div>;
+  // Riaprendola, non solo ridimensionandola: una barra ridotta in fondo allo schermo, espansa, deve risalire.
+  const toggleCollapsed = (bar: HTMLElement) => void openFloatingPanel(view, undefined, token, window.innerHeight > bar.offsetHeight + 4 ? { width: window.innerWidth, height: bar.offsetHeight } : getFloatingPanelSize(view));
+  return <div className="floating-handle" title="Doppio clic per ridurre o espandere" onDoubleClick={(event) => { if (!(event.target as HTMLElement).closest("button")) toggleCollapsed(event.currentTarget); }} onPointerDown={(event) => { if ((event.target as HTMLElement).closest("button")) return; drag.current = { x: event.screenX, y: event.screenY, ...getFloatingPanelPosition(view), scale: screenScale(), screen: getScreenSize() }; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={(event) => { const next = position(event); if (!next) return; const screen = drag.current!.screen; cancelAnimationFrame(frame.current); frame.current = requestAnimationFrame(() => void openFloatingPanel(view, next, token, current(), screen)); }} onPointerUp={(event) => { const next = position(event); drag.current = null; if (!next) return; event.currentTarget.releasePointerCapture(event.pointerId); cancelAnimationFrame(frame.current); void openFloatingPanel(view, next, token, current()); }}><span>⠿ {TAB_LABELS[view]}{import.meta.env.DEV && <span className="dev-badge">DEV</span>}</span><Button variant="ghost" aria-label="Porta davanti" title="Porta davanti" onClick={() => onRaise(token, current())}><BringFrontIcon/></Button><Button variant="ghost" aria-label="Chiudi pannello" onClick={() => void OBR.popover.close(`it.tavernexplorer/${view}-panel`)}>×</Button></div>;
 }
 
 const ACTION_SIZE_KEY = "it.tavernexplorer/action-size";
 
 // Senza `panel` ridimensiona il popover dell'azione (dimensioni fisse nel manifest), altrimenti il pannello flottante.
 function ResizeHandle({ panel }: { panel?: AppTab }) {
-  const drag = useRef<{ x: number; y: number; width: number; height: number } | null>(null); const frame = useRef(0);
+  const drag = useRef<{ x: number; y: number; width: number; height: number; scale: number } | null>(null); const frame = useRef(0);
   const apply = (next: PanelSize, persist = false) => { if (panel) { void resizeFloatingPanel(panel, next, persist); return; } void OBR.action.setWidth(next.width); void OBR.action.setHeight(next.height); if (persist) try { localStorage.setItem(ACTION_SIZE_KEY, JSON.stringify(next)); } catch { /* storage non disponibile */ } };
   useEffect(() => { if (panel) return; try { const saved = JSON.parse(localStorage.getItem(ACTION_SIZE_KEY) ?? "null") as PanelSize | null; if (saved) { void OBR.action.setWidth(saved.width); void OBR.action.setHeight(saved.height); } } catch { /* dimensioni di default */ } }, [panel]);
   const min = panel ? { width: 260, height: 200 } : { width: 360, height: 400 };
-  const size = (event: ReactPointerEvent) => drag.current ? { width: Math.max(min.width, Math.round(drag.current.width + event.screenX - drag.current.x)), height: Math.max(min.height, Math.round(drag.current.height + event.screenY - drag.current.y)) } : null;
-  return <div className="resize-handle" title="Trascina per ridimensionare" aria-label="Ridimensiona finestra" onPointerDown={(event) => { drag.current = { x: event.screenX, y: event.screenY, width: window.innerWidth, height: window.innerHeight }; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={(event) => { const next = size(event); if (!next) return; cancelAnimationFrame(frame.current); frame.current = requestAnimationFrame(() => apply(next)); }} onPointerUp={(event) => { const next = size(event); if (!next) return; event.currentTarget.releasePointerCapture(event.pointerId); drag.current = null; cancelAnimationFrame(frame.current); apply(next, true); }}/>;
+  const size = (event: ReactPointerEvent) => drag.current ? { width: Math.max(min.width, Math.round(drag.current.width + (event.screenX - drag.current.x) / drag.current.scale)), height: Math.max(min.height, Math.round(drag.current.height + (event.screenY - drag.current.y) / drag.current.scale)) } : null;
+  return <div className="resize-handle" title="Trascina per ridimensionare" aria-label="Ridimensiona finestra" onPointerDown={(event) => { drag.current = { x: event.screenX, y: event.screenY, width: window.innerWidth, height: window.innerHeight, scale: screenScale() }; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={(event) => { const next = size(event); if (!next) return; cancelAnimationFrame(frame.current); frame.current = requestAnimationFrame(() => apply(next)); }} onPointerUp={(event) => { const next = size(event); if (!next) return; event.currentTarget.releasePointerCapture(event.pointerId); drag.current = null; cancelAnimationFrame(frame.current); apply(next, true); }}/>;
 }
 
 function SheetView({ sheet, editable, section, onRollValue, sheetTab, setSheetTab, rollMode, setRollMode, visibility, setVisibility, onRoll, onInitiative, onShare, onUpdate, onRest, onResourceUsed, onNotice }: { sheet: CharacterSheet; editable: boolean; section?: TokenSheetSection; sheetTab: SheetTab; setSheetTab: (tab: SheetTab) => void; rollMode: RollMode; setRollMode: (mode: RollMode) => void; visibility: Visibility; setVisibility: (value: Visibility) => void; onRoll: (title: string, formula: string, attack?: AttackRoll, mode?: RollMode | RollMode[]) => void; onInitiative: InitiativeHandler; onShare: (entry: ActionEntry | SpellEntry, card?: RollCard) => void; onUpdate: (update: (sheet: CharacterSheet) => CharacterSheet) => void; onRest: (summary: string) => void; onResourceUsed: (title: string, body: string) => void; onNotice: (title: string, alert: string) => void; onRollValue: (name: string, formula: string, extras?: AttackRoll, mode?: RollMode[]) => Promise<RollResult | null> }) {

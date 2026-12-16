@@ -1,7 +1,14 @@
 .turn-effects-open{border:1px solid hsl(var(--border));border-radius:.4rem;background:hsl(var(--secondary));color:hsl(var(--foreground));padding:.3rem .5rem;font-size:.75rem}
 
 .turn-tracker{display:flex;flex-direction:column;gap:.6rem;min-height:0}
-.floating-handle~main .turn-tracker{height:calc(100vh - 4.15rem)}
+/* La finestra si stringe fino a 260px: con il minimo di 320 della pagina lo scorrimento orizzontale taglierebbe i tasti. */
+body:has(.floating-handle~.app-body .turn-tracker){min-width:0}
+/* Finestra fluttuante: scorrono solo la lista e, se non ci stanno, le opzioni. I tasti del turno restano in basso. */
+.app:has(>.floating-handle):has(.turn-tracker){height:100vh;display:flex;flex-direction:column}
+.app:has(>.floating-handle)>.app-body>main:has(.turn-tracker),.app:has(>.floating-handle) .stack:has(>.turn-tracker){display:flex;flex-direction:column;min-height:0}
+.app:has(>.floating-handle)>.app-body>main:has(.turn-tracker){height:100%}
+.app:has(>.floating-handle) .stack:has(>.turn-tracker),.app:has(>.floating-handle) .turn-tracker{flex:1}
+.app:has(>.floating-handle) .turn-tools{min-height:0;overflow:auto}
 .turn-tracker-head{display:flex;justify-content:space-between;align-items:baseline;padding:0 .15rem;font-size:.75rem;color:hsl(var(--muted-foreground))}
 .turn-tracker-head span:first-child{font-family:Georgia,serif;font-size:1.05rem;color:hsl(var(--primary))}
 .turn-rows{flex:1;min-height:0;overflow:auto;border-top:1px solid hsl(var(--border));border-bottom:1px solid hsl(var(--border))}

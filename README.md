@@ -109,6 +109,8 @@ vercel dev
   concorrenti alla stessa scheda non si sovrascrivono: la seconda riceve la
   versione del server e un avviso.
 - Turn order e messaggi possono essere aperti come pannelli flottanti sulla mappa.
+  Doppio clic sul titolo: riduce il pannello alla sola barra o lo riapre. "Porta davanti", accanto alla ×, lo mette
+  sopra gli altri: Owlbear li impila in ordine di apertura, quindi il pannello viene chiuso e riaperto dov'era.
 - Buff, debuff e proprietà numeriche degli oggetti equipaggiati modificano CA,
   iniziativa, PF massimi, caratteristiche, tiri salvezza, abilità, CD, attacchi
   e danni senza riscrivere i valori di base. Gli oggetti nello zaino e gli
@@ -238,7 +240,7 @@ La GitHub Action esegue build, lint e test su ogni push a `main` e sulle pull
 request. Il progetto Vercel collegato a GitHub pubblica automaticamente i push
 su `main`.
 
-## Limiti della versione 0.63.0
+## Limiti della versione 0.64.0
 
 - L'importatore richiede il blocco `normalized` di `roll20-sheet-export`.
 - Le formule ricavate dalle descrizioni vengono segnalate nelle note d'import.

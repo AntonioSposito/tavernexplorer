@@ -152,33 +152,6 @@ order: 1900
 
 **Test.** `effects.test.ts` per le penalità, `rest.test.ts` per la riduzione al riposo lungo.
 
-## Concentrazione
-
----
-id: TE-29
-type: feature
-priority: medium
-status: todo
-order: 2100
----
-
-**Stato (2026-11-23).** Fatto: concentrazione come effetto, una sola alla volta (`startConcentration`), icona sul token, TS di concentrazione con tasto nella scheda. Manca: CD calcolata dal danno, fine automatica a 0 PF o al TS fallito, avviso se Incapacitato.
-
-**Contesto.** `SpellEntry.concentration` è solo un flag. Regole: un solo incantesimo a concentrazione alla volta (un nuovo lancio sostituisce il precedente). Quando si subisce danno: TS Costituzione con CD = max(10, metà del danno arrotondata per difetto), massimo 30. Incapacitato o 0 PF → la concentrazione termina.
-
-**Da fare.**
-- `combat.concentration?: { spellId: string; name: string; startedRound?: number }`.
-- Inizio: da "Lancia" (TE-28) o con un toggle manuale sull'incantesimo. Fine: pulsante "Termina" in `MainSheet`.
-- `HitPointControl`: dopo un danno > 0 su un PG concentrato mostrare il banner "TS Costituzione CD X" con un pulsante che tira `1d20 + save.constitution` (passando da `performRoll`, quindi con vantaggio/svantaggio). Se il TS fallisce, rimuovere la concentrazione. Se i PF arrivano a 0, rimuoverla subito.
-- Se il tracker assegna "Incapacitato" (o Paralizzato, Pietrificato, Stordito, che includono Incapacitato) alla voce collegata alla scheda → avviso al proprietario. La scheda è separata dal turn state, quindi non rimuovere la concentrazione in automatico: mostrare un pulsante "Termina concentrazione".
-- Token: fatto. L'effetto "Concentrazione: <incantesimo>" ha l'icona 🧠 in `tokenConditionIcons` (`src/tokenStatus.ts`), visibile a tutti come gli altri effetti del PG. Il nome dell'incantesimo non compare sul token.
-
-**Accettazione.**
-- 23 danni → CD 11; 70 danni → CD 30 (limite); 4 danni → CD 10.
-- Lanciare un secondo incantesimo a concentrazione sostituisce il primo.
-
-**Test.** Funzione pura `concentrationDc(damage)` più i passaggi di stato in `concentration.test.ts`.
-
 ## Weapon Mastery
 
 ---

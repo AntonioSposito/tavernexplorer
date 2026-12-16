@@ -11,6 +11,7 @@ const mock = vi.hoisted(() => ({
   role: "PLAYER" as "GM" | "PLAYER",
   updateItems: vi.fn(),
   open: vi.fn(),
+  close: vi.fn(async () => undefined),
   setMetadata: vi.fn(),
   notify: vi.fn(),
   broadcasts: new Map<string, (event: { data: unknown; connectionId: string }) => void>(),
@@ -26,7 +27,7 @@ vi.mock("@owlbear-rodeo/sdk", () => ({ default: {
   scene: { isReady: async () => false, onReadyChange: () => () => {}, items: { updateItems: mock.updateItems, onChange: () => () => {} } },
   notification: { show: mock.notify },
   viewport: { getWidth: async () => 1000, getHeight: async () => 800 },
-  popover: { open: mock.open },
+  popover: { open: mock.open, close: mock.close },
   broadcast: { sendMessage: mock.send, onMessage: (channel: string, callback: (event: { data: unknown; connectionId: string }) => void) => { mock.broadcasts.set(channel, callback); return () => {}; } },
   party: { getPlayers: async () => [{ connectionId: "conn-gm", role: "GM" }, { connectionId: "conn-player", role: "PLAYER" }] },
 } }));
@@ -150,4 +151,12 @@ it("ignora la richiesta di apertura inviata da un giocatore", async () => {
   mock.broadcasts.get("it.tavernexplorer/open-panel")!({ data: { view: "turns" }, connectionId: "conn-player" });
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(mock.open).not.toHaveBeenCalled();
+});
+
+it("porta davanti una finestra chiudendola e riaprendola dov'era, con la stessa dimensione", async () => {
+  localStorage.setItem("it.tavernexplorer/messages-position", JSON.stringify({ left: 50, top: 70 }));
+  mock.broadcasts.get("it.tavernexplorer/raise-panel")!({ data: { view: "messages", size: { width: 400, height: 45 } }, connectionId: "io" });
+  await vi.waitFor(() => expect(mock.open).toHaveBeenCalledWith(expect.objectContaining({ id: "it.tavernexplorer/messages-panel", url: "/?view=messages", width: 400, height: 45, anchorPosition: { left: 50, top: 70 } })));
+  expect(mock.close).toHaveBeenCalledWith("it.tavernexplorer/messages-panel");
+  expect(mock.close.mock.invocationCallOrder[0]).toBeLessThan(mock.open.mock.invocationCallOrder[0]);
 });

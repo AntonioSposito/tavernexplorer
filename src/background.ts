@@ -3,7 +3,7 @@ import { EXTENSION_ID, TOKEN_META_KEY, TURN_META_KEY } from "./constants";
 import { setupTokenStatus } from "./tokenStatus";
 import { setupTurnHighlight } from "./tokenHighlight";
 import { setupCloudStateBridge } from "./cloudStateBridge";
-import { setupRemotePanelOpening } from "./floatingPanels";
+import { setupPanelRaising, setupRemotePanelOpening } from "./floatingPanels";
 import { setupTokenHitPoints } from "./tokenMenuActions";
 import type { TurnState } from "./types";
 
@@ -33,6 +33,7 @@ OBR.onReady(async () => {
   setupTokenStatus();
   setupTokenHitPoints();
   setupRemotePanelOpening();
+  setupPanelRaising();
   setupTurnHighlight((metadata) => metadata[TURN_META_KEY] as TurnState | undefined);
   await setupCloudStateBridge();
 });

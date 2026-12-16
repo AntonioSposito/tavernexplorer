@@ -146,3 +146,21 @@ it("con la memoria del browser piena la libreria si aggiorna lo stesso: la cache
   expect(gm.state.entries.map((entry) => entry.sheet.id).sort()).toEqual(["ada", "bea"]);
   full.mockRestore();
 });
+
+it("saveNow invia subito le modifiche in attesa, e senza rete dice che non sono salvate", async () => {
+  const gm = open("GM", "GM");
+  await gm.library.add(pc("ada"));
+  const hurt = (value: number) => gm.library.update("ada", (entry) => { (entry.sheet as unknown as { combat: { hp: { current: number } } }).combat.hp.current = value; return entry; });
+  hurt(4);
+  calls.length = 0;
+  expect(await gm.library.saveNow()).toBe(true);
+  expect(calls).toEqual(["PUT"]);
+  const other = open("GM", "GM");
+  await other.library.refresh();
+  expect(hp(other.state.entries[0])).toBe(4);
+
+  hurt(3); online = false;
+  const saved = gm.library.saveNow();
+  await vi.advanceTimersByTimeAsync(200);
+  expect(await saved).toBe(false);
+});

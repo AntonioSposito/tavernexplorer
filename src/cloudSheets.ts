@@ -132,6 +132,14 @@ export function createCloudLibrary({ room, viewer, onChange, fetch: request = fe
       };
     },
     refresh,
+    // Prima di chiudere la finestra: invia subito le modifiche in attesa. false se qualcuna non è arrivata al server.
+    async saveNow(): Promise<boolean> {
+      for (let tries = 0; pending.size && !offline && tries < 20; tries++) {
+        for (const id of [...pending.keys()]) if (!inFlight.has(id)) { clearTimeout(timers.get(id)); await flush(id); }
+        if (pending.size) await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      return !pending.size;
+    },
     update(id: string, updater: (entry: CloudSheet) => CloudSheet) {
       pending.set(id, updater(structuredClone(editable(id))));
       emit();

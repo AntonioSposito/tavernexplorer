@@ -20,6 +20,9 @@ vi.mock("./fivetoolsApi", () => ({ loadFeats: vi.fn(async () => [
   { id: "Shield|XPHB", name: "Shield", source: "XPHB", detail: "XPHB · Shield · 6 lb", item: { name: "Shield", weight: 6, modifiersText: "Item Type: Shield, AC +2", description: "Uno scudo." } },
 ] }));
 const viewer = vi.hoisted(() => ({ name: "GM", role: "GM" as "GM" | "PLAYER", tokens: [] as unknown[], turns: [] as unknown[] }));
+const openPanel = vi.hoisted(() => vi.fn(async () => undefined));
+const raisePanel = vi.hoisted(() => vi.fn(async () => undefined));
+const raisedState = vi.hoisted(() => ({ value: null as unknown }));
 const noop = () => undefined;
 const unsubscribe = () => noop;
 vi.mock("./obr", () => ({
@@ -34,6 +37,8 @@ vi.mock("./obr", () => ({
   getCharacterTokens: async () => [], highlightToken: async () => undefined, setTokenCharacter: async () => undefined, setTokenOwner: async () => undefined,
   setActiveCharacter: async () => undefined, showRollOnMap: async () => undefined, broadcastMessage: async () => undefined,
   pickOwlbearImage: async () => "https://owlbear.example/token.png",
+  getFloatingPanelPosition: () => ({ left: 24, top: 100 }), getFloatingPanelSize: () => ({ width: 400, height: 620 }), openFloatingPanel: openPanel, resizeFloatingPanel: async () => undefined,
+  getScreenSize: async () => [1000, 800], getRaisedState: () => raisedState.value, clearRaisedState: noop, raiseFloatingPanel: raisePanel,
 }));
 
 const { default: App } = await import("./App");
@@ -1860,4 +1865,62 @@ it("Sali di livello: senza la lista dei talenti il nome si scrive a mano", async
   await act(async () => host.querySelectorAll<HTMLInputElement>('input[name="level-up-feat"]')[2].click());
   expect(host.querySelector('select[aria-label="Talento"]')).toBeNull();
   expect(host.querySelector('input[aria-label="Talento: nome"]')).not.toBeNull();
+});
+
+it("doppio clic sulla barra riduce la finestra; solo un vero trascinamento la sposta", async () => {
+  window.history.replaceState(null, "", "/?view=messages");
+  await act(async () => root.render(<App/>));
+  await settle();
+  const bar = host.querySelector<HTMLElement>(".floating-handle")!;
+  bar.setPointerCapture = noop; bar.releasePointerCapture = noop;
+  const pointer = (type: string, screenX: number) => act(async () => { bar.dispatchEvent(new MouseEvent(type, { bubbles: true, buttons: type === "pointerup" || type === "dblclick" ? 0 : 1, screenX, screenY: 10 })); });
+  openPanel.mockClear();
+  // Due clic con un tremolio di 2 px: riaprire la finestra a dimensione piena annullerebbe la riduzione.
+  for (let i = 0; i < 2; i++) { await pointer("pointerdown", 10); await pointer("pointermove", 12); await pointer("pointerup", 12); }
+  await settle();
+  expect(openPanel).not.toHaveBeenCalled();
+  await pointer("dblclick", 12);
+  expect(openPanel).toHaveBeenCalledExactlyOnceWith("messages", undefined, undefined, expect.objectContaining({ height: bar.offsetHeight }));
+
+  await pointer("pointerdown", 10); await pointer("pointermove", 60); await pointer("pointerup", 60);
+  expect(openPanel).toHaveBeenLastCalledWith("messages", { left: 74, top: 100 }, undefined, expect.anything());
+
+  // Tasto rilasciato fuori dalla finestra: il pointerup non arriva, ma ripassandoci sopra non deve seguire il mouse.
+  await pointer("pointerdown", 10); await pointer("pointermove", 60); await settle();
+  openPanel.mockClear();
+  await act(async () => { bar.dispatchEvent(new MouseEvent("pointermove", { bubbles: true, buttons: 0, screenX: 200, screenY: 10 })); });
+  await settle();
+  expect(openPanel).not.toHaveBeenCalled();
+
+  // Zoom del browser al 125%: 50 pixel di schermo sono 40 della pagina. Il rapporto si misura dal mouse sulla finestra ferma.
+  await settle(350);
+  const hover = (screenX: number, clientX: number) => act(async () => { window.dispatchEvent(new MouseEvent("pointermove", { screenX, clientX })); });
+  await hover(0, 0); await hover(250, 200);
+  await pointer("pointerdown", 10); await pointer("pointermove", 60); await pointer("pointerup", 60);
+  expect(openPanel).toHaveBeenLastCalledWith("messages", { left: 64, top: 100 }, undefined, expect.anything());
+});
+
+it("Porta davanti salva le modifiche in attesa, poi la finestra riaperta riprende da dov'era", async () => {
+  for (const name of ["Anna", "Bruno"]) {
+    const sheet = importRoll20({ character: { name }, normalized: { identity: { character_name: name } } });
+    await apiFetch("/api/sheets", { method: "PUT", body: JSON.stringify({ room: "r1", rev: 0, entry: { kind: "pc", sheet, acl: { view: [], edit: [] }, updatedBy: "GM" } }) });
+  }
+  window.history.replaceState(null, "", "/?view=sheet");
+  await act(async () => root.render(<App/>));
+  await settle();
+  const select = () => host.querySelector<HTMLSelectElement>(".floating-select")!;
+  const bruno = [...select().options].find((option) => option.textContent === "Bruno")!.value;
+  await act(async () => { select().value = bruno; select().dispatchEvent(new Event("change", { bubbles: true })); });
+  await click("Zaino");
+  await click("Porta davanti");
+  await settle();
+  const state = (raisePanel.mock.lastCall as unknown as unknown[])[3];
+  expect(state).toMatchObject({ tab: "sheet", activeId: bruno, sheetTab: "inventory" });
+
+  raisedState.value = state;
+  await act(async () => root.render(<App key="riaperta"/>));
+  await settle();
+  raisedState.value = null;
+  expect(select().value).toBe(bruno);
+  expect(host.querySelector(".sheet-tabs .active")?.textContent).toBe("Zaino");
 });
