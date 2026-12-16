@@ -1321,6 +1321,41 @@ it("dallo zaino apre Nuova azione precompilata e la crea solo al salvataggio", a
   expect(cloudSheet().sheet.actions).toMatchObject([{ name: "Longsword", attack: { ability: "strength", proficient: true }, damages: [{ dice: "1d8", type: "Tagliente" }] }]);
 });
 
+it("dal popup Modifica oggetto si creano azione e risorsa, salvando prima le modifiche", async () => {
+  const sheet = importRoll20({ character: { name: "Eroe" }, normalized: { identity: { character_name: "Eroe" }, inventory: [{ name: "Pozione", count: 2, _rowid: "potion" }] } });
+  await apiFetch("/api/sheets", { method: "PUT", body: JSON.stringify({ room: "r1", rev: 0, entry: { kind: "pc", sheet, acl: { view: [], edit: [] }, updatedBy: "GM" } }) });
+  await act(async () => root.render(<App/>));
+  await settle();
+  const dialogButton = (label: string) => act(async () => [...host.querySelectorAll<HTMLButtonElement>(".ui-dialog button")].find((button) => button.textContent === label)!.click());
+  const edit = (name: string) => act(async () => host.querySelector<HTMLButtonElement>(`[aria-label="Modifica ${name}"]`)!.click());
+  await click("Zaino");
+  await click("+ Nuovo oggetto");
+  expect([...host.querySelectorAll(".ui-dialog button")].some((button) => button.textContent === "Crea azione")).toBe(false);
+  await dialogButton("Annulla");
+
+  await edit("Pozione");
+  await type('input[aria-label="Nome oggetto"]', "Pozione di cura");
+  await type('input[aria-label="Quantità oggetto"]', "5");
+  await dialogButton("Crea risorsa");
+  expect(host.querySelector(".ui-dialog h2")?.textContent).toBe("Nuova risorsa");
+  await dialogButton("Aggiungi");
+
+  await edit("Pozione di cura");
+  await dialogButton("Crea azione");
+  expect(host.querySelector(".ui-dialog h2")?.textContent).toBe("Nuova azione");
+  await dialogButton("Salva");
+
+  await edit("Pozione di cura");
+  await dialogButton("Modifica risorsa");
+  expect(host.querySelector(".ui-dialog h2")?.textContent).toBe("Modifica risorsa");
+  await dialogButton("Annulla");
+  await settle(1_700);
+  const saved = cloudSheet().sheet;
+  expect(saved.inventory).toMatchObject([{ name: "Pozione di cura", count: 5 }]);
+  expect(saved.counters).toMatchObject([{ name: "Pozione di cura", max: 5, itemId: saved.inventory[0].id }]);
+  expect(saved.actions).toMatchObject([{ name: "Pozione di cura" }]);
+});
+
 it("Crea risorsa dallo zaino e dai tratti: frecce collegate alla quantità, tratto con recupero scelto", async () => {
   const sheet = importRoll20({ character: { name: "Eroe" }, normalized: { identity: { character_name: "Eroe" }, inventory: [{ name: "Frecce", count: 20, _rowid: "arrows" }], traits: [{ name: "Recupero energie", description: "Recuperi PF.", _rowid: "wind" }] } });
   sheet.actions = [{ id: "bow", name: "Arco lungo", damage: "1d8" }];

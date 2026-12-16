@@ -11,8 +11,8 @@ const RECOVERY_LABELS: Record<CounterRecovery, string> = { none: "Nessun recuper
 type Update = (update: (sheet: CharacterSheet) => CharacterSheet) => void;
 
 // "Crea risorsa" accanto a "Crea azione" (zaino e tratti); se la voce ha già una risorsa diventa "Modifica risorsa".
-export function CreateResource({ counter, onOpen }: { counter?: ResourceCounter; onOpen: (counter?: ResourceCounter) => void }) {
-  return <Button variant="outline" onClick={() => onOpen(counter)}>{counter ? "Modifica risorsa" : "Crea risorsa"}</Button>;
+export function CreateResource({ counter, disabled, onOpen }: { counter?: ResourceCounter; disabled?: boolean; onOpen: (counter?: ResourceCounter) => void }) {
+  return <Button type="button" variant="outline" disabled={disabled} onClick={() => onOpen(counter)}>{counter ? "Modifica risorsa" : "Crea risorsa"}</Button>;
 }
 
 // Popup crea/modifica risorsa. È nuova anche quando arriva precompilata (es. "Crea risorsa" dallo zaino) e non è ancora nella scheda.

@@ -54,7 +54,7 @@ export function spendCounter(sheet: CharacterSheet, id: string): CharacterSheet 
   return current > 0 ? setCounterCurrent(sheet, id, current - 1) : sheet;
 }
 
-export const counterForItem = (sheet: CharacterSheet, item: InventoryEntry) => sheet.counters?.find((counter) => counter.itemId === item.id);
+export const counterForItem = (sheet: CharacterSheet, item: { id: string }) => sheet.counters?.find((counter) => counter.itemId === item.id);
 export const counterForTrait = (sheet: CharacterSheet, trait: { id: string }) => sheet.counters?.find((counter) => counter.traitId === trait.id);
 
 // Bozze per il popup "Nuova risorsa": entrano nella scheda solo al salvataggio.

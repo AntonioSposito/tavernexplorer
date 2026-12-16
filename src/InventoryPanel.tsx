@@ -68,17 +68,21 @@ export function InventoryPanel({ sheet, onUpdate, onShare, onCreateAction, onOpe
   // Variante 2014: ingombrato oltre Forza × 5 lb, pesantemente oltre × 10 (moltiplicate come la capacità).
   const encumbered = options.encumbrance === "variant" ? load > strength * 10 * (options.carryMultiplier ?? 1) ? "Pesantemente ingombrato" : load > strength * 5 * (options.carryMultiplier ?? 1) ? "Ingombrato" : "" : "";
   const patch = (id: string, change: (item: InventoryEntry) => void) => onUpdate((next) => { const found = next.inventory.find((entry) => entry.id === id); if (found) change(found); return next; });
-  const save = () => {
+  const save = (): InventoryEntry | undefined => {
     if (!draft) return;
     const name = draft.name.trim();
     if (!name) return;
     const fields = { name, count: optionalNumber(draft.count), weight: draft.weight.trim() === "" ? null : toLb(Number(draft.weight) || 0), equipped: draft.equipped, modifiers: draft.modifiers.length ? draft.modifiers : undefined, properties: draft.properties.trim() || undefined, modifiersText: draft.unknown || undefined, description: draft.description.trim() || undefined };
+    const saved = { id: draft.id ?? crypto.randomUUID(), ...fields };
     onUpdate((next) => {
-      next.inventory = draft.id ? next.inventory.map((item) => item.id === draft.id ? { ...item, ...fields } : item) : [...next.inventory, { id: crypto.randomUUID(), ...fields }];
+      next.inventory = draft.id ? next.inventory.map((item) => item.id === draft.id ? { ...item, ...fields } : item) : [...next.inventory, saved];
       return next;
     });
     setDraft(null);
+    return saved;
   };
+  // Dal popup si salva prima l'oggetto: le modifiche non si perdono e azione o risorsa partono dai dati nuovi.
+  const saveThen = (open: (item: InventoryEntry) => void) => { const saved = save(); if (saved) open(saved); };
   const remove = (id: string) => { onUpdate((next) => { unlinkCounters(next, "itemId", id); next.inventory = next.inventory.filter((item) => item.id !== id); return next; }); setDraft(null); };
   const share = (item: InventoryEntry) => {
     const stats = [item.count != null && { label: "Quantità", value: String(item.count) }, item.weight != null && { label: "Peso", value: `${kgText(item.weight)} kg (${lbText(item.weight)})` }, item.properties && { label: "Proprietà", value: item.properties }, itemTags(item).length > 0 && { label: "Modificatori", value: itemTags(item).join(", ") }].filter((stat) => !!stat);
@@ -134,6 +138,7 @@ export function InventoryPanel({ sheet, onUpdate, onShare, onCreateAction, onOpe
       <div className="item-modifiers"><span>Modificatori (applicati se equipaggiato)</span><ModifierEditor modifiers={draft.modifiers} onChange={(modifiers) => setDraft({ ...draft, modifiers })}/></div>
       {draft.unknown && <p className="entry-meta inventory-over">Testo Roll20 non riconosciuto: {draft.unknown} <Button type="button" variant="ghost" aria-label="Scarta testo non riconosciuto" onClick={() => setDraft({ ...draft, unknown: "" })}>×</Button></p>}
       <label><span>Descrizione</span><Textarea aria-label="Descrizione oggetto" value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })}/></label>
+      {draft.id && <div className="library-actions"><Button type="button" variant="outline" disabled={!draft.name.trim()} onClick={() => saveThen((item) => onCreateAction(actionFromItem(item, sheet)))}>Crea azione</Button><CreateResource disabled={!draft.name.trim()} counter={counterForItem(sheet, { id: draft.id })} onOpen={(counter) => saveThen((item) => onOpenResource(counter ?? counterFromItem(item)))}/></div>}
       <div className="action-form-buttons">{draft.id && <Button type="button" variant="destructive" onClick={() => remove(draft.id!)}>Elimina</Button>}<Button type="button" variant="secondary" onClick={() => setDraft(null)}>Annulla</Button><Button type="submit" disabled={!draft.name.trim()}>Salva</Button></div>
     </form>}</Dialog>
   </div>;
