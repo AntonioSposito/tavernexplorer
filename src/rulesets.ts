@@ -9,6 +9,8 @@ export interface Ruleset {
   criticalDamage(formula: string): string;
   hitDiceRecoveredOnLongRest(maximum: number): number;
   shortRestMinimumHealing: number;
+  // Indebolimento: −2 ai d20 e −1,5 m di velocità per livello. Nel 2014 c'è una tabella di effetti, che resta manuale.
+  exhaustionPenalties: boolean;
   normalizeAfterImport(sheet: CharacterSheet): string[];
 }
 
@@ -31,6 +33,7 @@ export const dnd55: Ruleset = {
   criticalDamage: doubleDamageDice,
   hitDiceRecoveredOnLongRest(maximum) { return maximum; },
   shortRestMinimumHealing: 1,
+  exhaustionPenalties: true,
   normalizeAfterImport(sheet) {
     const warnings: string[] = [];
     const expectedPb = this.proficiencyBonus(sheet.identity.level);
@@ -45,7 +48,7 @@ export const dnd55: Ruleset = {
   },
 };
 
-export const dnd5e: Ruleset = { ...dnd55, id: "dnd-5e-2014", version: "2014.1", label: "D&D 5e (regole 2014)", hitDiceRecoveredOnLongRest(maximum) { return Math.max(1, Math.floor(maximum / 2)); }, shortRestMinimumHealing: 0 };
+export const dnd5e: Ruleset = { ...dnd55, id: "dnd-5e-2014", version: "2014.1", label: "D&D 5e (regole 2014)", hitDiceRecoveredOnLongRest(maximum) { return Math.max(1, Math.floor(maximum / 2)); }, shortRestMinimumHealing: 0, exhaustionPenalties: false };
 export const RULESETS: Record<string, Ruleset> = { [dnd55.id]: dnd55, [dnd5e.id]: dnd5e };
 export const DEFAULT_RULESET = dnd55;
 

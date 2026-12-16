@@ -167,6 +167,11 @@ it("auree: si creano, modificano ed eliminano nel popup, solo da chi può modifi
   await type("Raggio aura", "30");
   await click(".ui-dialog button", "Salva");
   expect(saved()).toEqual([{ ...aura, radius: 30 }]);
+  // La spunta accende e spegne l'aura come per gli effetti; senza il campo è accesa.
+  const toggle = () => document.querySelector<HTMLInputElement>(".aura-name input")!;
+  expect(toggle().checked).toBe(true);
+  await act(async () => toggle().click());
+  expect(saved()).toEqual([{ ...aura, active: false }]);
   await click('[aria-label="Modifica Aura of Protection"]');
   await click(".ui-dialog button", "Elimina");
   expect(saved()).toEqual([]);
@@ -176,5 +181,6 @@ it("auree: si creano, modificano ed eliminano nel popup, solo da chi può modifi
   await click('[aria-label="Effetti di Bob"]');
   expect(document.querySelector('[aria-label="Mostra in chat Aura of Protection"]')).not.toBeNull();
   expect(document.querySelector('[aria-label="Modifica Aura of Protection"]')).toBeNull();
+  expect(document.querySelector<HTMLInputElement>(".aura-name input")!.disabled).toBe(true);
   await act(async () => root.unmount());
 });

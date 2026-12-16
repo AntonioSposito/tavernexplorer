@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it, vi } from "vitest";
-import { STORAGE_MONSTERS, TOKEN_AURA_META_KEY, TOKEN_META_KEY, TOKEN_STATS_META_KEY, TOKEN_STATUS_META_KEY } from "./constants";
+import { STORAGE_MONSTERS, TOKEN_AURA_META_KEY, TOKEN_BLOOD_META_KEY, TOKEN_META_KEY, TOKEN_STATS_META_KEY, TOKEN_STATUS_META_KEY } from "./constants";
 import { importRoll20 } from "./importer";
 import type { CloudSheet, MonsterSheet, TurnEntry } from "./types";
 
@@ -186,6 +186,24 @@ it("sangue sul token: sotto metà, sotto un quarto, a terra", async () => {
   expect([undefined, { current: 10, max: 10 }, { current: 6, max: 10 }, { current: 5, max: 10 }, { current: 2, max: 10 }, { current: 0, max: 10 }].map(bloodStage)).toEqual([0, 0, 0, 1, 2, 3]);
 });
 
+it("a 0 PF la X rossa è sui token di mostri e NPC; sui PG solo con 3 fallimenti, altrimenti c'è solo il sangue", async () => {
+  const { setupTokenStatus } = await import("./tokenStatus");
+  const sheet = pc();
+  sheet.combat.hp = { current: 0, max: 20, temp: 0 };
+  sheet.combat.deathSaves = { successes: 0, failures: 2 };
+  const dead = { ...sheet, id: "dead", combat: { ...sheet.combat, deathSaves: { successes: 0, failures: 3 } } };
+  vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ sheets: [sheet, dead].map((entry) => ({ kind: "pc", sheet: entry, acl: { view: [], edit: [] } })) })));
+  const token = (id: string, characterId: string) => ({ id, layer: "CHARACTER", visible: true, position: { x: 50, y: 50 }, metadata: { [TOKEN_META_KEY]: { characterId } } });
+  scene.tokens = [token("t-ada", sheet.id), token("t-dead", "dead"), token("t-gob", "goblin")];
+  scene.turns = { ...scene.turns, entries: [{ id: "g", name: "Goblin", initiative: 1, tokenId: "t-gob", hp: { current: 0, max: 7 } }] };
+  scene.role = "PLAYER";
+  setupTokenStatus();
+  const blood = (tokenId: string) => scene.local.filter((item) => (item.metadata[TOKEN_BLOOD_META_KEY] as { tokenId?: string } | undefined)?.tokenId === tokenId);
+  const crosses = (tokenId: string) => blood(tokenId).filter((item) => (item as { strokeColor?: string }).strokeColor === "#b91c1c").length;
+  await vi.waitFor(() => { expect(blood("t-ada").length).toBeGreaterThan(0); expect(blood("t-gob").length).toBeGreaterThan(0); });
+  expect([crosses("t-ada"), crosses("t-dead"), crosses("t-gob")]).toEqual([0, 1, 1]);
+});
+
 it("disegna le auree dal bordo del token: le vedono tutti, tranne quelle dei token nascosti ai giocatori", async () => {
   const { setupTokenStatus } = await import("./tokenStatus");
   vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ sheets: [] })));
@@ -205,6 +223,11 @@ it("disegna le auree dal bordo del token: le vedono tutti, tranne quelle dei tok
   refresh();
   await vi.waitFor(() => expect(widths("t-spy")).toEqual([]));
   expect(widths("t-ada")).toEqual([700, 1900]);
+
+  // Un'aura spenta dalla spunta non si disegna.
+  scene.turns = { ...scene.turns, entries: [turn("t-ada", [{ ...aura, active: false }, { ...aura, id: "b", radius: 30, active: true }])] };
+  refresh();
+  await vi.waitFor(() => expect(widths("t-ada")).toEqual([1900]));
 
   // Tolta un'aura resta l'altra; fuori dai turni non ne resta nessuna.
   scene.turns = { ...scene.turns, entries: [turn("t-ada", [aura])] };

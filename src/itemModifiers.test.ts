@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { conditionRoll, rollSources } from "./conditions";
 import { armorClass, effectiveSheet, explainValue, modifierSources, modifierTags, setManualArmorClass } from "./effects";
 import { importRoll20 } from "./importer";
 import { createBlankSheet } from "./blankSheet";
@@ -123,4 +124,18 @@ it("gli oggetti equipaggiati cambiano la velocità in metri", () => {
   expect(modifierSources(sheet, "speed")).toEqual([{ name: "Stivali", amount: 3 }]);
   sheet.inventory[0].equipped = false;
   expect(effectiveSheet(sheet).combat.speed).toBe("9 m");
+});
+
+it("l'Indebolimento toglie 1,5 m di velocità per livello; nel 2014 nessuna penalità numerica", () => {
+  const sheet = createBlankSheet("Eroe");
+  sheet.effects = [{ id: "e", name: "Indebolimento 2", active: true, modifiers: [] }];
+  expect(effectiveSheet(sheet).combat.speed).toBe("6 m");
+  expect(modifierSources(sheet, "speed")).toEqual([{ name: "Indebolimento 2", amount: -3 }]);
+  expect(conditionRoll(rollSources(sheet), "check:dexterity:stealth", "Furtività", "1d20+5").formula).toBe("1d20+5-4[EXH]");
+  sheet.effects[0].active = false;
+  expect(effectiveSheet(sheet).combat.speed).toBe("9 m");
+  sheet.effects[0].active = true;
+  sheet.ruleset.id = "dnd-5e-2014";
+  expect(effectiveSheet(sheet).combat.speed).toBe("9 m");
+  expect(conditionRoll(rollSources(sheet), "check:dexterity:stealth", "Furtività", "1d20+5")).toEqual({ title: "Furtività", formula: "1d20+5", mode: [] });
 });

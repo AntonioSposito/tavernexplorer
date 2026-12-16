@@ -1,3 +1,4 @@
+import { getRuleset } from "./rulesets";
 import type { CharacterEffect, RollMode, StatModifier, TurnCondition } from "./types";
 
 // Conta solo se acceso e non scaduto, come nel calcolo dei modificatori.
@@ -82,6 +83,8 @@ const FAILS_STR_DEX = ["paralyzed", "petrified", "stunned", "unconscious"];
 
 // Indebolimento (o Exhaustion) col livello nel nome ("Indebolimento 3"); senza numero è il livello 1.
 export function exhaustionLevel(name: string) { const match = /^(?:exhaustion|indebolimento)(?:\s+(\d+))?$/i.exec(name.trim()); return match ? Math.max(1, Number(match[1] ?? 1)) : 0; }
+// Livello di Indebolimento dato dagli effetti accesi.
+export const activeExhaustion = (effects: TurnCondition[] | undefined) => (effects ?? []).filter(isEffectOn).reduce((level, effect) => level + exhaustionLevel(effect.name), 0);
 
 // Titolo, formula e modalità di un tiro d20 con le condizioni attive: "TS Forza · fallisce (Stunned) · svantaggio (Poisoned)".
 // mode resta una lista: la combina chi tira, insieme al menu Normale/Vantaggio/Svantaggio.
@@ -93,7 +96,7 @@ export function conditionRoll(effects: TurnCondition[] | undefined, roll: D20Rol
   const by = (prefix: string) => active.filter((effect) => modifiersOf(effect).some((mod) => mod.target.startsWith(prefix) && targets.includes(mod.target.slice(prefix.length)))).map((effect) => effect.name);
   const fail = roll === "save:strength" || roll === "save:dexterity" ? active.filter((effect) => FAILS_STR_DEX.includes(conditionKey(effect.name) ?? "")).map((effect) => effect.name) : [];
   const [advantage, disadvantage] = [by("adv:"), by("dis:")];
-  const exhaustion = active.reduce((level, effect) => level + exhaustionLevel(effect.name), 0);
+  const exhaustion = activeExhaustion(effects);
   // Vantaggio contro una condizione (Dwarf, Elf, Halfling…): il tiro non sa contro cosa è, quindi è solo un promemoria nel titolo,
   // e solo sui TS di caratteristica: TS contro la morte e concentrazione non sono contro una condizione.
   const against = (prefix: string) => roll.startsWith("save:") && roll !== "save:death" && roll !== "save:concentration" ? active.flatMap((effect) => modifiersOf(effect).filter((mod) => mod.target.startsWith(`${prefix}against:`)).map((mod) => `${findCondition(mod.target.slice(prefix.length + 8))?.name ?? mod.target.slice(prefix.length + 8)} (${effect.name})`)) : [];
@@ -108,9 +111,11 @@ export function conditionRoll(effects: TurnCondition[] | undefined, roll: D20Rol
 }
 
 // Fonti di vantaggio e svantaggio di un PG: gli effetti accesi e i tratti, che sono sempre attivi (Gnomish Cunning, Durable…).
-export function rollSources(sheet: { effects?: CharacterEffect[]; traits?: Array<{ id: string; name: string; modifiers?: StatModifier[] }> } | undefined): TurnCondition[] {
+// L'Indebolimento conta solo se il ruleset della scheda ne prevede la penalità ai d20.
+export function rollSources(sheet: { ruleset?: { id: string }; effects?: CharacterEffect[]; traits?: Array<{ id: string; name: string; modifiers?: StatModifier[] }> } | undefined): TurnCondition[] {
   const traits = (sheet?.traits ?? []).filter((trait) => trait.modifiers?.some((mod) => mod.target.startsWith("adv:") || mod.target.startsWith("dis:")));
-  return [...sheet?.effects ?? [], ...traits.map((trait): CharacterEffect => ({ id: trait.id, name: trait.name, active: true, edited: true, modifiers: trait.modifiers ?? [] }))];
+  const penalties = !sheet?.ruleset || getRuleset(sheet.ruleset.id).exhaustionPenalties;
+  return [...(sheet?.effects ?? []).filter((effect) => penalties || !exhaustionLevel(effect.name)), ...traits.map((trait): CharacterEffect => ({ id: trait.id, name: trait.name, active: true, edited: true, modifiers: trait.modifiers ?? [] }))];
 }
 
 // Concentrazione: un effetto come gli altri, col nome dell'incantesimo ("Concentrazione: Bless"); se ne ha una sola alla volta.

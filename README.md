@@ -89,7 +89,7 @@ vercel dev
   Dal tasto **Effetti** di un partecipante si aggiungono anche le auree: cerchi
   colorati intorno al token, con il raggio in ft misurato dal bordo del token.
   Le gestisce chi può modificarne la scheda e le vedono tutti, tranne quelle dei
-  token nascosti. Togliendo il token dal turn order le sue auree spariscono.
+  token nascosti. La spunta accanto al nome le accende e le spegne. Togliendo il token dal turn order le sue auree spariscono.
 - Inventario comune: metadata della stanza Owlbear, con copia locale di sicurezza.
 - Note (Journal, come su Roll20): note e cartelle salvate nella libreria cloud
   della stanza. Solo il GM crea note e cartelle e le organizza, anche
@@ -116,8 +116,8 @@ vercel dev
   si aggiorna manualmente; le condizioni del tracker scadono per round.
 - La scheda include contatori personalizzati con recupero a riposo breve,
   lungo o mai. Il riposo breve può spendere dadi vita e recupera i contatori
-  assegnati; il riposo lungo ripristina PF, slot e dadi vita, e azzera i PF temporanei
-  secondo il profilo di regole. Per la Magia del Patto si può scegliere il
+  assegnati; il riposo lungo ripristina PF, slot e dadi vita, azzera i PF temporanei
+  e toglie un livello di Indebolimento secondo il profilo di regole. Per la Magia del Patto si può scegliere il
   recupero degli slot al riposo breve. Ogni riposo richiede conferma e viene
   registrato nei messaggi con la visibilità selezionata.
 - Collegamento token/scheda: metadata del token. Nella tab **Turni** il GM vede
@@ -238,7 +238,7 @@ La GitHub Action esegue build, lint e test su ogni push a `main` e sulle pull
 request. Il progetto Vercel collegato a GitHub pubblica automaticamente i push
 su `main`.
 
-## Limiti della versione 0.62.1
+## Limiti della versione 0.63.0
 
 - L'importatore richiede il blocco `normalized` di `roll20-sheet-export`.
 - Le formule ricavate dalle descrizioni vengono segnalate nelle note d'import.

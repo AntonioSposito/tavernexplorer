@@ -129,11 +129,11 @@ order: 1700
 id: TE-27
 type: feature
 priority: high
-status: todo
+status: done
 order: 1900
 ---
 
-**Stato (2026-11-23).** Fatto: pallini 0-6 (`ExhaustionControl`), effetto "Indebolimento N", −2 per livello ai tiri d20 (`conditionRoll`), icona sul token. Manca: −1 livello al riposo lungo (`rest.ts`), velocità ridotta, segno "morto" al livello 6, nessuna penalità col ruleset 2014 (da verificare). Il livello è un effetto, non `combat.exhaustion`.
+**Chiuso (2026-12-16).** Fatto: pallini 0-6, −2 per livello ai tiri d20, icona col livello sul token, −1,5 m di velocità per livello (visibile nel tooltip della velocità), −1 livello al riposo lungo con riga nel riepilogo in chat, "morto" al livello 6 nel riquadro Indebolimento. Col ruleset 2014 si vede il livello senza penalità numeriche (`exhaustionPenalties` in `rulesets.ts`). Il livello resta un effetto, non `combat.exhaustion`; la penalità ai d20 si applica al tiro, quindi i bonus mostrati nella scheda non cambiano.
 
 **Contesto.** Non esiste in nessun file. Regola 5.5: livelli da 1 a 6; ogni tiro d20 (prove, attacchi, TS) subisce −2 × livello; velocità −5 ft × livello; a 6 si muore; un riposo lungo toglie 1 livello. Nel 2014 le regole sono diverse (tabella di effetti): gestire solo 5.5 e, per il ruleset 2014, mostrare il livello senza applicare penalità.
 

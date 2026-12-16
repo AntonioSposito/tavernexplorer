@@ -320,7 +320,8 @@ export interface TurnEntry {
 }
 
 // Aura circolare intorno al token: raggio in ft dal bordo del token (Emanation 2024), colore esadecimale.
-export interface TokenAura { id: string; name: string; radius: number; color: string }
+// active assente: accesa (auree salvate prima della spunta).
+export interface TokenAura { id: string; name: string; radius: number; color: string; active?: boolean }
 
 // Effetto del singolo token. Le condizioni salvate prima hanno solo nome e durata: valgono attive e senza modificatori.
 export type TurnCondition = Pick<CharacterEffect, "id" | "name" | "remainingRounds" | "lastTickRound"> & Partial<CharacterEffect>;

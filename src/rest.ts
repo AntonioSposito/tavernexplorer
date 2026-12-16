@@ -1,3 +1,4 @@
+import { activeExhaustion, withExhaustion } from "./conditions";
 import { roll } from "./dice";
 import { effectiveSheet } from "./effects";
 import { syncCountersFromItems, syncItemsFromCounters } from "./resources";
@@ -5,7 +6,7 @@ import { getRuleset } from "./rulesets";
 import type { CharacterSheet, CounterRecovery, ResourceCounter } from "./types";
 
 export type RestKind = "short" | "long";
-export interface RestResult { sheet: CharacterSheet; healed: number; spentDice: number; rolls: number[]; restoredCounters: string[] }
+export interface RestResult { sheet: CharacterSheet; healed: number; spentDice: number; rolls: number[]; restoredCounters: string[]; exhaustion?: { from: number; to: number } }
 
 export function restoreCounters(counters: ResourceCounter[], kind: RestKind): { counters: ResourceCounter[]; restored: string[] } {
   const restored: string[] = [];
@@ -63,8 +64,10 @@ export function takeLongRest(sheet: CharacterSheet): RestResult {
   for (const pool of next.combat.hitDicePools ?? []) pool.current = Math.min(pool.max, pool.current + getRuleset(sheet.ruleset.id).hitDiceRecoveredOnLongRest(pool.max));
   for (const slot of Object.values(next.spellcasting.slots)) slot.used = 0;
   syncCountersFromItems(next);
+  const exhaustion = activeExhaustion(next.effects);
+  if (exhaustion) next.effects = withExhaustion(next.effects ?? [], exhaustion - 1);
   const counters = restoreCounters(next.counters ?? [], "long");
   next.counters = counters.counters;
   syncItemsFromCounters(next);
-  return { sheet: next, healed: Math.max(0, maximum - sheet.combat.hp.current), spentDice: 0, rolls: [], restoredCounters: counters.restored };
+  return { sheet: next, healed: Math.max(0, maximum - sheet.combat.hp.current), spentDice: 0, rolls: [], restoredCounters: counters.restored, ...exhaustion ? { exhaustion: { from: exhaustion, to: exhaustion - 1 } } : {} };
 }

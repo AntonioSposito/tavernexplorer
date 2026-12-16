@@ -53,6 +53,18 @@ describe("riposi e risorse", () => {
     expect(takeShortRest(sheet, 0).sheet.spellcasting.slots.level_1.used).toBe(0);
   });
 
+  it("il riposo lungo toglie un livello di Indebolimento, quello breve no", () => {
+    const sheet = hero();
+    sheet.effects = [{ id: "e", name: "Indebolimento 2", active: true, modifiers: [] }];
+    expect(takeShortRest(sheet, 0).sheet.effects?.[0].name).toBe("Indebolimento 2");
+    const first = takeLongRest(sheet);
+    expect(first.sheet.effects).toMatchObject([{ id: "e", name: "Indebolimento 1", active: true }]);
+    expect(first.exhaustion).toEqual({ from: 2, to: 1 });
+    const second = takeLongRest(first.sheet);
+    expect(second.sheet.effects).toEqual([]);
+    expect(takeLongRest(second.sheet).exhaustion).toBeUndefined();
+  });
+
   it("il profilo 2014 recupera metà dadi vita", () => {
     const sheet = hero(); sheet.ruleset.id = "dnd-5e-2014"; sheet.combat.hitDice.current = 0;
     expect(takeLongRest(sheet).sheet.combat.hitDice.current).toBe(2);

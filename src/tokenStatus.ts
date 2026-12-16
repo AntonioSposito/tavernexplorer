@@ -271,7 +271,9 @@ async function syncTokenStatus(): Promise<void> {
     const turn = turnsByToken.get(token.id);
     // PG: i PF della scheda, come la barra (le voci del turn order dei PG non hanno PF).
     const pc = roomSheets.find((entry) => entry.kind === "pc" && entry.sheet.id === linkedCharacterId(token))?.sheet as CharacterSheet | undefined;
-    const stage = bloodStage(turn?.hp ?? (pc && effectiveSheet(pc).combat.hp));
+    const hpStage = bloodStage(turn?.hp ?? (pc && effectiveSheet(pc).combat.hp));
+    // A 0 PF un PG non è ancora morto: la X arriva solo col terzo fallimento nei TS contro la morte.
+    const stage = pc && hpStage === 3 && pc.combat.deathSaves.failures < 3 ? 2 : hpStage;
     return stage && (role === "GM" || (token.visible && !turn?.hidden)) ? [{ token, stage }] : [];
   });
   await syncAttached(TOKEN_BLOOD_META_KEY, new Map(await Promise.all(bleeding.map(async ({ token, stage }) => {
@@ -284,7 +286,8 @@ async function syncTokenStatus(): Promise<void> {
   const foot = cell / (/^f/i.test(unit) && multiplier > 0 ? multiplier : 5);
   const surrounded = tokens.flatMap((token) => {
     const turn = turnsByToken.get(token.id);
-    return turn?.auras?.length && (role === "GM" || (token.visible && !turn.hidden)) ? [{ token, auras: turn.auras }] : [];
+    const auras = (turn?.auras ?? []).filter((aura) => aura.active !== false);
+    return auras.length && (role === "GM" || (token.visible && !turn?.hidden)) ? [{ token, auras }] : [];
   });
   await syncAttached(TOKEN_AURA_META_KEY, new Map(await Promise.all(surrounded.map(async ({ token, auras }) => {
     const bounds = await boundsOf(token.id);

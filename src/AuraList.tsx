@@ -21,7 +21,7 @@ export function AuraList({ auras, editable, onChange, onShare }: { auras: TokenA
     {editable && <Button onClick={() => setDraft({ aura: { id: crypto.randomUUID(), name: "", radius: 10, color: AURA_COLORS[0][0] }, isNew: true })}>Aggiungi aura</Button>}
     {auras.length === 0 && <small className="effect-note">Nessuna aura.</small>}
     {auras.map((aura) => <div className="effect-card effect-row" key={aura.id}>
-      <span className="aura-name"><i style={{ background: aura.color }}/><strong>{aura.name}</strong></span>
+      <label className="aura-name"><input type="checkbox" checked={aura.active !== false} disabled={!editable} onChange={(event) => onChange(auras.map((item) => item.id === aura.id ? { ...item, active: event.target.checked } : item))}/> <i style={{ background: aura.color }}/><strong>{aura.name}</strong></label>
       <small>{aura.radius} ft</small>
       <span className="entry-icons">
         <button aria-label={`Mostra in chat ${aura.name}`} title="Mostra in chat" onClick={() => onShare({ id: aura.id, name: aura.name }, { name: aura.name, subtitle: "Aura", rolls: [], stats: [{ label: "Raggio", value: `${aura.radius} ft` }] })}><ChatIcon/></button>

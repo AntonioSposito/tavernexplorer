@@ -1,8 +1,9 @@
-import { CONDITIONS, isEffectOn } from "./conditions";
+import { CONDITIONS, exhaustionLevel, isEffectOn } from "./conditions";
 import { ABILITY_LABELS, SKILL_LABELS } from "./constants";
 import { itemModifierList } from "./itemModifiers";
+import { getRuleset } from "./rulesets";
 import type { CharacterEffect, CharacterSheet, ModifierCondition, StatModifier, TurnCondition } from "./types";
-import { metersText, speedMeters } from "./speed";
+import { metersText, speedMeters, SQUARE_METERS } from "./speed";
 
 const ABILITY_KEYS = ["strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"];
 const SKILL_KEYS = ["acrobatics", "animal_handling", "arcana", "athletics", "deception", "history", "insight", "intimidation", "investigation", "medicine", "nature", "perception", "performance", "persuasion", "religion", "sleight_of_hand", "stealth", "survival"];
@@ -116,9 +117,15 @@ export function rageDamage(sheet: CharacterSheet): number {
   return level >= 16 ? 4 : level >= 9 ? 3 : 2;
 }
 
+// Modificatori di un effetto; l'Indebolimento toglie anche un quadretto di velocità per livello, se il ruleset lo prevede.
+function effectModifiers(sheet: CharacterSheet, effect: CharacterEffect): StatModifier[] {
+  const level = getRuleset(sheet.ruleset.id).exhaustionPenalties ? exhaustionLevel(effect.name) : 0;
+  return level ? [...effect.modifiers, { id: `exhaustion:${effect.id}`, target: "speed", amount: -SQUARE_METERS * level }] : effect.modifiers;
+}
+
 const modifierList = (sheet: CharacterSheet): StatModifier[] => [
   ...optionSources(sheet).flatMap((source) => source.modifiers),
-  ...(sheet.effects ?? []).filter((effect) => effect.active && (effect.remainingRounds === undefined || effect.remainingRounds > 0)).flatMap((effect) => effect.modifiers),
+  ...(sheet.effects ?? []).filter((effect) => effect.active && (effect.remainingRounds === undefined || effect.remainingRounds > 0)).flatMap((effect) => effectModifiers(sheet, effect)),
   ...sheet.inventory.filter((item) => item.equipped && (item.count === null || item.count > 0)).flatMap((item) => itemModifierList(item)),
   ...sheet.traits.flatMap((trait) => trait.modifiers ?? []),
   // Già inclusi nei valori importati da Roll20: si tolgono, così conta solo lo stato attuale degli oggetti.
@@ -145,7 +152,7 @@ export function modifierSources(sheet: CharacterSheet, target: string): Array<{ 
   const abilities = abilityMods(sheet);
   const sum = (mods: StatModifier[]) => resolveModifiers(sheet, mods, abilities).filter((mod) => mod.target === target && Number.isFinite(mod.amount)).reduce((total, mod) => total + mod.amount, 0);
   return [
-    ...(sheet.effects ?? []).filter((effect) => effect.active && (effect.remainingRounds === undefined || effect.remainingRounds > 0)).map((effect) => ({ name: effect.name, amount: sum(effect.modifiers) })),
+    ...(sheet.effects ?? []).filter((effect) => effect.active && (effect.remainingRounds === undefined || effect.remainingRounds > 0)).map((effect) => ({ name: effect.name, amount: sum(effectModifiers(sheet, effect)) })),
     ...sheet.inventory.filter((item) => item.equipped && (item.count === null || item.count > 0)).map((item) => ({ name: item.name, amount: sum(itemModifierList(item)) })),
     ...sheet.traits.map((trait) => ({ name: trait.name, amount: sum(trait.modifiers ?? []) })),
     ...optionSources(sheet).map((source) => ({ name: source.name, amount: sum(source.modifiers) })),
