@@ -16,7 +16,7 @@ vi.mock("./obr", () => ({
   getTokenImages: async () => ({}),
 }));
 vi.mock("./fivetoolsApi", () => ({
-  listBestiarySources: async () => [{ id: "XMM", label: "XMM", file: "bestiary-xmm.json" }],
+  listBestiarySources: async () => [{ id: "VGM", label: "Volo's Guide to Monsters", file: "bestiary-vgm.json" }, { id: "XMM", label: "Monster Manual (2025)", file: "bestiary-xmm.json" }],
   loadBestiarySource: async () => [
     { id: "wolf", name: "Lupo", source: "XMM", creatureType: "Bestia", challengeRating: "1/4" },
     { id: "dragon", name: "Drago", source: "XMM", creatureType: "Drago", challengeRating: "10" },
@@ -56,6 +56,17 @@ it("importa un solo mostro dal picker", async () => {
   await click("Bestiario");
   expect(host.textContent).toContain("Lupo");
   expect(host.textContent).not.toContain("Drago");
+});
+
+it.each(["volo", "vgm"])("sceglie il manuale dei mostri scrivendo \"%s\"", async (text) => {
+  await act(async () => root.render(<App/>));
+  await click("Bestiario");
+  await click("Monster Manual (2025)");
+  const input = host.querySelector<HTMLInputElement>('[aria-label="Cerca nel catalogo"]')!;
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, text); input.dispatchEvent(new Event("input", { bubbles: true })); });
+  expect([...host.querySelectorAll(".catalog-option strong")].map((item) => item.textContent)).toEqual(["VGM"]);
+  await act(async () => host.querySelector<HTMLButtonElement>(".catalog-option")!.click());
+  expect(host.querySelector(".picker-button")!.textContent).toContain("Volo's Guide to Monsters");
 });
 
 it("la chat scorre in fondo anche con il limite di 200 messaggi", async () => {

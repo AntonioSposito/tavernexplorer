@@ -1,6 +1,7 @@
 import { import5eToolsItems, import5eToolsMonsters, type FiveToolsItem } from "./import5etools";
 import { parseBackgrounds, parseClass, parseFeats, parseOriginFeats, parseProgression, parseSpecies, parseSpellCatalog, parseSpells, type CharacterOptions, type ClassProgression, type FeatOption, type SpellOption } from "./fivetoolsCharacter";
 import { resolveCopies, type FindMonster } from "./fivetoolsCopy";
+import { SOURCE_NAMES } from "./fivetoolsSources";
 import type { MonsterSheet } from "./types";
 
 // Il sito applica una challenge Cloudflare; il mirror del progetto espone gli
@@ -41,7 +42,7 @@ async function request(path: string, base = DEFAULT_BASE): Promise<Record<string
 
 export async function listBestiarySources(): Promise<FiveToolsSource[]> {
   const index = await request("bestiary/index.json");
-  return Object.entries(index).map(([id, file]) => ({ id, file: String(file), label: id })).sort((a, b) => a.id.localeCompare(b.id));
+  return Object.entries(index).map(([id, file]) => ({ id, file: String(file), label: SOURCE_NAMES[id] ?? id })).sort((a, b) => a.id.localeCompare(b.id));
 }
 
 export async function loadBestiarySource(source: FiveToolsSource): Promise<MonsterSheet[]> {

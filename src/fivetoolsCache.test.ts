@@ -5,7 +5,7 @@ let saved: Map<string, Response>;
 const fetchMock = vi.fn(async () => Response.json({ XMM: "bestiary-xmm.json" }));
 // Un modulo nuovo per ogni apertura della pagina.
 const open = async () => { vi.resetModules(); return (await import("./fivetoolsApi")).listBestiarySources(); };
-const sources = [{ id: "XMM", file: "bestiary-xmm.json", label: "XMM" }];
+const sources = [{ id: "XMM", file: "bestiary-xmm.json", label: "Monster Manual (2025)" }];
 
 beforeEach(() => {
   saved = new Map();
@@ -36,6 +36,11 @@ it.each([
   vi.stubGlobal("caches", broken);
   expect(await open()).toEqual(sources);
   expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+it("un manuale senza nome noto resta con la sigla", async () => {
+  fetchMock.mockResolvedValueOnce(Response.json({ NEW: "bestiary-new.json" }));
+  expect(await open()).toEqual([{ id: "NEW", file: "bestiary-new.json", label: "NEW" }]);
 });
 
 it("una risposta di errore non si salva", async () => {

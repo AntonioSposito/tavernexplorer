@@ -200,7 +200,8 @@ viceversa, solo quando il GM ha la stanza aperta in Owlbear.
   locale per ciascun partecipante tramite [scene.local](https://docs.owlbear.rodeo/extensions/apis/scene/local/):
   non occupano i metadata della stanza né diventano oggetti permanenti della
   scena. I token nascosti non mostrano nulla ai giocatori.
-- Import bestiario: dopo aver caricato un manuale o un file JSON, si scelgono
+- Import bestiario: il manuale si cerca per nome (in inglese) o sigla. Dopo aver
+  caricato un manuale o un file JSON, si scelgono
   uno o piu' mostri. Solo quelli selezionati vengono salvati e caricati come
   token `CHARACTER` con il nome del mostro. Quando il mirror non espone
   l'immagine viene generato un token di riserva con le iniziali del mostro.
@@ -299,7 +300,7 @@ La GitHub Action esegue build, lint e test su ogni push a `main` e sulle pull
 request; su un fork i workflow vanno prima abilitati nella tab Actions di GitHub. Il
 progetto Vercel collegato a GitHub pubblica automaticamente i push su `main`.
 
-## Limiti della versione 0.67.4
+## Limiti della versione 0.68.0
 
 - L'importatore richiede il blocco `normalized` di `roll20-sheet-export`.
 - Le formule ricavate dalle descrizioni vengono segnalate nelle note d'import.
