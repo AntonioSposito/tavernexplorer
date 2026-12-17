@@ -1636,6 +1636,40 @@ it("Journal: il GM crea cartelle e note con i permessi, il giocatore vede solo c
   expect(host.querySelector(".ui-dialog")?.textContent).toContain("La chiave è nel pozzo.");
 });
 
+it.each([
+  ["Note", "Nuova nota", 'input[aria-label="Titolo della nota"]', "note"],
+  ["Note", "Nuova cartella", 'input[aria-label="Nome della cartella"]', "folder"],
+  ["Bestiario", "Nuova cartella", 'input[aria-label="Nome della cartella"]', "folder"],
+])("%s, %s: Salva chiude subito il popup e crea una voce sola; se fallisce il popup si riapre", async (tab, button, field, kind) => {
+  localStorage.setItem(STORAGE_MONSTERS, JSON.stringify([{ schemaVersion: 1, id: "wolf", name: "Lupo", source: "XMM", creatureType: "Bestia", challengeRating: "1/4", ruleset: { id: DEFAULT_RULESET.id, version: DEFAULT_RULESET.version }, size: "M", alignment: "N", ac: 13, hp: { average: 11, formula: "2d8+2" }, speed: "40 ft.", abilities: { dex: 15 }, saves: {}, skills: {}, passivePerception: 13, traits: [], actions: [], reactions: [], legendaryActions: [], importWarnings: [] }]));
+  const puts: Array<(fail: boolean) => void> = [];
+  vi.stubGlobal("fetch", (input: string, init?: RequestInit) => input.startsWith("/api/sheets") && init?.method === "PUT"
+    ? new Promise<Response>((resolve) => { puts.push((fail) => resolve(fail ? new Response("{}", { status: 500 }) : apiFetch(input, init))); })
+    : apiFetch(input, init));
+  await act(async () => root.render(<App/>));
+  await settle();
+  await click(tab);
+  await click(button);
+  await type(field, "Indizio");
+  const save = [...host.querySelectorAll<HTMLButtonElement>(".ui-dialog button")].find((item) => item.textContent === "Salva")!;
+  await act(async () => save.click());
+  expect(host.querySelector(".ui-dialog")).toBeNull();
+  await act(async () => save.click());
+  expect(puts).toHaveLength(1);
+  // Server ancora in attesa: la voce è già in elenco.
+  expect(host.textContent).toContain("Indizio");
+
+  await act(async () => puts[0](true));
+  await settle();
+  expect(host.querySelector<HTMLInputElement>(field)?.value).toBe("Indizio");
+  expect(cloudEntries()).toEqual([]);
+  await click("Salva");
+  await act(async () => puts[1](false));
+  await settle();
+  expect(host.querySelector(".ui-dialog")).toBeNull();
+  expect(cloudEntries().map((entry) => [entry.kind, entry.sheet.name])).toEqual([[kind, "Indizio"]]);
+});
+
 it("Journal: eliminando una cartella il suo contenuto sale di un livello", async () => {
   const put = (entry: unknown) => apiFetch("/api/sheets", { method: "PUT", body: JSON.stringify({ room: "r1", rev: 0, entry }) });
   const acl = { view: [], edit: [] };
@@ -2046,4 +2080,65 @@ it("dal telefono il turno cambia subito, una rilettura più vecchia non lo ripor
   await act(async () => finish(new Response("{}", { status: 500 })));
   await settle();
   expect(current()).toContain("Goblin");
+});
+
+const stored = (id: string) => JSON.parse(store.get("te:room:r1:sheets")?.get(id) ?? "null")?.sheet;
+const putPc = (name: string, edit: string[], extra = {}) => apiFetch("/api/sheets", { method: "PUT", body: JSON.stringify({ room: "r1", rev: 0, entry: { kind: "pc", sheet: { ...createBlankSheet(name), id: name.toLowerCase(), ...extra }, acl: { view: [], edit }, updatedBy: "GM" } }) });
+
+it("doppio clic su Mostra in chat: un messaggio solo; voci diverse, o la stessa più tardi, si mandano", async () => {
+  await putPc("Ada", [], { inventory: ["Corda", "Torcia"].map((name) => ({ id: name, name, count: 1, weight: null, equipped: false })) });
+  await act(async () => root.render(<App/>));
+  await settle();
+  await click("Zaino");
+  const titles = () => JSON.parse(localStorage.getItem(STORAGE_MESSAGES) ?? "[]").map((message: { title: string }) => message.title);
+  await click("Mostra in chat Corda");
+  await click("Mostra in chat Corda");
+  await click("Mostra in chat Torcia");
+  await settle();
+  expect(titles()).toEqual(["Corda", "Torcia"]);
+  await settle(1_000);
+  await click("Mostra in chat Torcia");
+  await settle();
+  expect(titles()).toEqual(["Corda", "Torcia", "Torcia"]);
+  expect(host.querySelector(".inventory-item[open]")).toBeNull();
+});
+
+it("doppio clic che chiude un popup: il secondo clic non tocca ciò che c'è sotto", async () => {
+  await act(async () => root.render(<App/>));
+  await settle();
+  await click("Note");
+  await click("Nuova cartella");
+  const press = (label: string, detail: number) => act(async () => { [...host.querySelectorAll("button")].find((item) => item.textContent === label)!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail })); });
+  await press("Annulla", 1);
+  await press("Nuova nota", 2);
+  expect(host.querySelector(".ui-dialog")).toBeNull();
+  await press("Nuova nota", 1);
+  expect(host.querySelector(".ui-dialog h2")?.textContent).toBe("Nuova nota");
+});
+
+// Doppio clic su Salva con il server lento: ogni popup che crea una voce deve crearne una sola.
+it.each<[string, string[], string, string, () => unknown[]]>([
+  ["azione", ["Azioni", "+ Nuova azione"], ".action-form input", "", () => stored("ada").actions],
+  ["incantesimo", ["Magia", "+ Aggiungi trucchetto"], ".action-form input", "", () => stored("ada").spells],
+  ["oggetto", ["Zaino", "+ Nuovo oggetto"], 'input[aria-label="Nome oggetto"]', "", () => stored("ada").inventory],
+  ["tratto", ["Tratti", "+ Nuovo tratto"], 'input[aria-label="Nome tratto"]', "", () => stored("ada").traits],
+  ["risorsa", ["+ Nuova risorsa"], 'input[aria-label="Nome risorsa"]', "", () => stored("ada").counters],
+  ["competenza", ["+ Nuova competenza"], 'input[aria-label="Nome competenza"]', "", () => stored("ada").proficiencies],
+  ["difesa", ["+ Nuova difesa o senso"], 'input[aria-label="Nome difesa"]', "", () => stored("ada").defenses],
+  ["effetto", ["Modifica", "Aggiungi"], 'input[aria-label="Nome effetto"]', "", () => stored("ada").effects],
+  ["mostro", ["Bestiario", "Nuovo mostro"], 'input[aria-label="Nome del mostro"]', "", () => JSON.parse(localStorage.getItem(STORAGE_MONSTERS) ?? "[]")],
+  ["personaggio", ["Libreria", "Nuovo personaggio"], 'input[aria-label="Nome del personaggio"]', "Scheda vuota", () => cloudEntries().filter((entry) => entry.sheet.name === "Doppio")],
+])("doppio clic su Salva, una voce sola: %s", async (_name, path, field, label, saved) => {
+  await putPc("Ada", []);
+  await act(async () => root.render(<App/>));
+  await settle();
+  vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => { if (init?.method === "PUT") await new Promise((resolve) => setTimeout(resolve, 300)); return apiFetch(input, init); });
+  for (const step of path) await click(step);
+  await type(field, "Doppio");
+  const save = label ? [...host.querySelectorAll<HTMLButtonElement>(".ui-dialog button")].find((item) => item.textContent === label)! : [...host.querySelectorAll<HTMLButtonElement>(".ui-dialog .action-form-buttons button")].at(-1)!;
+  await act(async () => save.click());
+  expect(host.querySelector(".ui-dialog")).toBeNull();
+  await act(async () => save.click());
+  await settle(2_200);
+  expect(saved()).toHaveLength(1);
 });

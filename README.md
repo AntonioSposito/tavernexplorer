@@ -300,7 +300,7 @@ La GitHub Action esegue build, lint e test su ogni push a `main` e sulle pull
 request; su un fork i workflow vanno prima abilitati nella tab Actions di GitHub. Il
 progetto Vercel collegato a GitHub pubblica automaticamente i push su `main`.
 
-## Limiti della versione 0.68.0
+## Limiti della versione 0.68.1
 
 - L'importatore richiede il blocco `normalized` di `roll20-sheet-export`.
 - Le formule ricavate dalle descrizioni vengono segnalate nelle note d'import.

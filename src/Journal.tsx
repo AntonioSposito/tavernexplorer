@@ -18,9 +18,9 @@ interface JournalProps {
   entries: CloudSheet[];
   members: Member[];
   player: Viewer;
-  onAdd: (entry: CloudSheet) => Promise<void>;
+  onAdd: (entry: CloudSheet) => Promise<boolean>;
   onUpdate: (id: string, update: (entry: CloudSheet) => CloudSheet) => void;
-  onRemove: (id: string) => Promise<void>;
+  onRemove: (id: string) => Promise<unknown>;
   onShare: (title: string, body: string) => void;
 }
 
@@ -45,17 +45,18 @@ export function Journal({ loading = false, entries, members, player, onAdd, onUp
   const editNote = (entry: NoteEntry | null, folderId = "") => setNoteDraft(entry
     ? { id: entry.sheet.id, name: entry.sheet.name, body: entry.sheet.body, folderId: entry.sheet.folderId ?? "", acl: entry.acl }
     : { id: null, name: "", body: "", folderId, acl: { view: [], edit: [] } });
+  // Il popup si chiude prima della risposta: un secondo clic su Salva creerebbe un doppione. Se il salvataggio fallisce si riapre con il testo scritto.
   const saveNote = async (draft: NoteDraft) => {
     const folderId = draft.folderId || undefined;
-    if (!draft.id) await onAdd({ kind: "note", sheet: { schemaVersion: 1, id: crypto.randomUUID(), name: draft.name.trim(), body: draft.body, folderId }, acl: draft.acl, rev: 0, updatedAt: 0, updatedBy: player.name });
-    else onUpdate(draft.id, (entry) => entry.kind !== "note" ? entry : { ...entry, sheet: { ...entry.sheet, name: draft.name.trim(), body: draft.body, ...isGm ? { folderId } : {} }, acl: isGm ? draft.acl : entry.acl });
     setNoteDraft(null);
+    if (!draft.id) { if (!await onAdd({ kind: "note", sheet: { schemaVersion: 1, id: crypto.randomUUID(), name: draft.name.trim(), body: draft.body, folderId }, acl: draft.acl, rev: 0, updatedAt: 0, updatedBy: player.name })) setNoteDraft((current) => current ?? draft); }
+    else onUpdate(draft.id, (entry) => entry.kind !== "note" ? entry : { ...entry, sheet: { ...entry.sheet, name: draft.name.trim(), body: draft.body, ...isGm ? { folderId } : {} }, acl: isGm ? draft.acl : entry.acl });
   };
   const saveFolder = async (draft: FolderDraft) => {
     const parentId = draft.parentId || undefined;
-    if (!draft.id) await onAdd({ kind: "folder", sheet: { schemaVersion: 1, id: crypto.randomUUID(), name: draft.name.trim(), parentId }, acl: { view: [], edit: [] }, rev: 0, updatedAt: 0, updatedBy: player.name });
-    else onUpdate(draft.id, (entry) => entry.kind !== "folder" ? entry : { ...entry, sheet: { ...entry.sheet, name: draft.name.trim(), parentId } });
     setFolderDraft(null);
+    if (!draft.id) { if (!await onAdd({ kind: "folder", sheet: { schemaVersion: 1, id: crypto.randomUUID(), name: draft.name.trim(), parentId }, acl: { view: [], edit: [] }, rev: 0, updatedAt: 0, updatedBy: player.name })) setFolderDraft((current) => current ?? draft); }
+    else onUpdate(draft.id, (entry) => entry.kind !== "folder" ? entry : { ...entry, sheet: { ...entry.sheet, name: draft.name.trim(), parentId } });
   };
   // Eliminando una cartella il suo contenuto sale di un livello: nessuna nota va persa.
   const deleteFolder = async (id: string) => {

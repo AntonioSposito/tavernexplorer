@@ -196,3 +196,29 @@ it("una modifica fatta mentre la precedente si salva parte dopo, senza conflitto
   await other.library.refresh();
   expect(hp(other.state.entries[0])).toBe(4);
 });
+
+it("una voce nuova si vede subito, le modifiche fatte mentre si salva non si perdono, e se il salvataggio fallisce sparisce", async () => {
+  let release: (fail: boolean) => void = () => undefined;
+  let state: LibraryState = { entries: [], offline: false, conflict: null };
+  const slow = (async (input: string, init?: RequestInit) => {
+    if (init?.method === "PUT" && (JSON.parse(String(init.body)) as { rev: number }).rev === 0 && await new Promise<boolean>((resolve) => { release = resolve; })) throw new TypeError("Failed to fetch");
+    return fakeFetch(input, init);
+  }) as typeof fetch;
+  const library = createCloudLibrary({ room: "r1", viewer: { name: "GM", role: "GM" }, onChange: (next) => { state = next; }, fetch: slow, debounceMs: 100 });
+  const names = () => state.entries.map((entry) => entry.sheet.name);
+
+  const added = library.add(pc("ada"));
+  expect(names()).toEqual(["ada"]);
+  library.update("ada", (entry) => ({ ...entry, acl: { view: ["Marco"], edit: [] } }));
+  await vi.advanceTimersByTimeAsync(500);
+  release(false);
+  await added;
+  await vi.advanceTimersByTimeAsync(500);
+  expect(state).toMatchObject({ conflict: null, entries: [{ rev: 2, acl: { view: ["Marco"] } }] });
+
+  const failed = expect(library.add(pc("bea"))).rejects.toThrow("Failed to fetch");
+  expect(names().sort()).toEqual(["ada", "bea"]);
+  release(true);
+  await failed;
+  expect(names()).toEqual(["ada"]);
+});

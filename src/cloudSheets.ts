@@ -40,17 +40,19 @@ export function createCloudLibrary({ room, viewer, onChange, fetch: request = fe
   const pending = new Map<string, CloudSheet>();
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   const inFlight = new Set<string>();
+  // Voci nuove non ancora salvate: si vedono subito, e spariscono se il salvataggio fallisce.
+  const adding = new Map<string, CloudSheet>();
   let offline = false;
   let conflict: string | null = null;
 
   const send = (method: string, body: unknown) => request(url, { method, headers: { "content-type": "application/json" }, body: JSON.stringify({ room, ...body as object }) });
 
   function emit() {
-    const merged = [...server.values()].map((entry) => pending.get(entry.sheet.id) ?? entry);
+    const merged = [...new Map([...adding, ...server]).values()].map((entry) => pending.get(entry.sheet.id) ?? entry);
     // Le cartelle del Journal arrivano a tutti: quali mostrare lo decide il contenuto visibile (come Roll20).
     const entries = merged.filter((entry) => !entry.deletedAt && (entry.kind === "folder" || canViewCloudSheet(entry, viewer)));
     // pending: un'altra finestra senza modifiche riscrive la cache con la sua copia, più vecchia ma con la stessa rev.
-    if (!offline) storage.cloudCache.set(room, entries.map((entry) => ({ ...entry, pending: pending.has(entry.sheet.id) })));
+    if (!offline) storage.cloudCache.set(room, entries.map((entry) => ({ ...entry, pending: pending.has(entry.sheet.id) || adding.has(entry.sheet.id) })));
     onChange({ entries, offline, conflict });
   }
 
@@ -109,7 +111,7 @@ export function createCloudLibrary({ room, viewer, onChange, fetch: request = fe
 
   function editable(id: string): CloudSheet {
     if (offline) throw new Error(OFFLINE);
-    const entry = pending.get(id) ?? server.get(id);
+    const entry = pending.get(id) ?? server.get(id) ?? adding.get(id);
     if (!entry || entry.deletedAt) throw new Error("Scheda non trovata");
     if (!canEditCloudSheet(entry, viewer)) throw new Error("Non hai il permesso di modificare questa scheda");
     return entry;
@@ -151,9 +153,23 @@ export function createCloudLibrary({ room, viewer, onChange, fetch: request = fe
     async add(entry: CloudSheet) {
       if (offline) throw new Error(OFFLINE);
       const { kind, sheet, acl } = entry;
-      const saved = await apply(sheet.id, await send("PUT", { rev: 0, entry: { kind, sheet, acl, updatedBy: viewer.name } }));
-      if (!saved) conflict = null;
+      const { id } = sheet;
+      adding.set(id, entry);
+      // Le modifiche fatte intanto aspettano in pending, e partono con la rev appena salvata.
+      inFlight.add(id);
       emit();
+      let saved = false;
+      try {
+        saved = await apply(id, await send("PUT", { rev: 0, entry: { kind, sheet, acl, updatedBy: viewer.name } }));
+        if (!saved) conflict = null;
+      } finally {
+        adding.delete(id);
+        inFlight.delete(id);
+        const edited = pending.get(id);
+        if (edited && saved) { pending.set(id, { ...edited, rev: server.get(id)!.rev }); schedule(id); }
+        else if (edited) { pending.delete(id); clearTimeout(timers.get(id)); timers.delete(id); }
+        emit();
+      }
       if (!saved) throw new SheetExistsError(`${sheet.name} esiste già nella libreria`);
     },
     async remove(id: string) {
