@@ -1,4 +1,4 @@
-import { STORAGE_PHONE_SESSION, STORAGE_PHONE_TABS_ON_TOP, STORAGE_CHARACTERS, STORAGE_CLOSED_MONSTER_SECTIONS, STORAGE_CLOSED_SPELL_LEVELS, STORAGE_CLOUD_CACHE, STORAGE_EQUIPPED_FIRST, STORAGE_GM_TOKEN, STORAGE_LAST_SHEET, STORAGE_LIBRARY_SORT, STORAGE_MESSAGES, STORAGE_MESSAGES_SEEN, STORAGE_MONSTERS, STORAGE_SHARED_INVENTORY, STORAGE_THEME } from "./constants";
+import { STORAGE_PHONE_SESSION, STORAGE_PHONE_TABS_ON_TOP, STORAGE_CHARACTERS, STORAGE_CLOSED_MONSTER_SECTIONS, STORAGE_CLOSED_SPELL_LEVELS, STORAGE_CLOUD_CACHE, STORAGE_EQUIPPED_FIRST, STORAGE_GM_TOKEN, STORAGE_LAST_SHEET, STORAGE_LIBRARY_SORT, STORAGE_MESSAGES, STORAGE_MESSAGES_SEEN, STORAGE_MONSTERS, STORAGE_SHARED_INVENTORY, STORAGE_THEME, STORAGE_TOKEN_IMAGES } from "./constants";
 import type { CharacterSheet, ChatMessage, CloudSheet, MonsterSheet, SharedInventoryItem } from "./types";
 
 function read<T>(key: string, fallback: T): T {
@@ -66,6 +66,11 @@ export const storage = {
   libraryAlphabetical: {
     get: () => read<boolean>(STORAGE_LIBRARY_SORT, false),
     set: (value: boolean) => { try { write(STORAGE_LIBRARY_SORT, value); } catch { /* storage pieno o bloccato: resta in memoria */ } },
+  },
+  // URL delle immagini dei token nei turni, per stanza: Owlbear non fa leggere i token di una scena non aperta.
+  tokenImages: {
+    get: (room: string) => read<Record<string, string>>(`${STORAGE_TOKEN_IMAGES}/${room}`, {}),
+    set: (room: string, value: Record<string, string>) => { try { write(`${STORAGE_TOKEN_IMAGES}/${room}`, value); } catch { /* storage pieno o bloccato: restano le iniziali */ } },
   },
   // Ultima scheda aperta: si riapre di default. Solo comodità di questo browser.
   lastSheet: {

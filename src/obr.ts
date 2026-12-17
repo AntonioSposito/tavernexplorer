@@ -3,6 +3,7 @@ import { EXTENSION_ID, INVENTORY_META_KEY, MESSAGE_CHANNEL, SHEETS_CHANNEL, PERM
 import type { ChatMessage, PermissionSettings, SharedInventoryItem, TurnEntry, TurnState } from "./types";
 import { monsterTokenSize } from "./monsterSheet";
 import { decryptGmMessage, encryptGmMessage, gmRecipients, isGmEnvelope } from "./privateMessages";
+import { storage } from "./storage";
 import { replaceTurnEntries } from "./turns";
 import { linkedCharacterId } from "./tokenTurns";
 import { writeRoomMetadata } from "./roomMetadata";
@@ -178,10 +179,15 @@ export async function getCharacterTokens(): Promise<CharacterToken[]> {
     .sort((a, b) => Number(Boolean(a.characterId)) - Number(Boolean(b.characterId)) || a.tokenName.localeCompare(b.tokenName, "it"));
 }
 
+// I token assenti dalla scena aperta tengono l'ultima immagine vista da questo browser.
 export async function getTokenImages(tokenIds: string[]): Promise<Record<string, string>> {
-  if (!OBR.isAvailable || !tokenIds.length || !(await OBR.scene.isReady())) return {};
-  const items = await OBR.scene.items.getItems(tokenIds);
-  return Object.fromEntries(items.filter(isImage).map((item) => [item.id, item.image.url]));
+  if (!OBR.isAvailable || !tokenIds.length) return {};
+  const items = await OBR.scene.isReady() ? await OBR.scene.items.getItems(tokenIds) : [];
+  const images: Record<string, string> = { ...storage.tokenImages.get(OBR.room.id), ...Object.fromEntries(items.filter(isImage).map((item) => [item.id, item.image.url])) };
+  // Si tengono solo i token ancora nei turni, così la copia non cresce.
+  const current = Object.fromEntries(tokenIds.flatMap((id) => images[id] ? [[id, images[id]]] : []));
+  storage.tokenImages.set(OBR.room.id, current);
+  return current;
 }
 
 export { focusToken, highlightToken } from "./tokenHighlight";

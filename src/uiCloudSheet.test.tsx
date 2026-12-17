@@ -22,19 +22,20 @@ vi.mock("./fivetoolsApi", () => ({ loadFeats: vi.fn(async () => [
 const viewer = vi.hoisted(() => ({ name: "GM", role: "GM" as "GM" | "PLAYER", tokens: [] as unknown[], turns: [] as unknown[] }));
 const saveTurns = vi.hoisted(() => vi.fn<(state: { entries: unknown[] }) => Promise<void>>(async () => undefined));
 const setInitiative = vi.hoisted(() => vi.fn(async () => undefined));
+const tokenScene = vi.hoisted(() => ({ images: {} as Record<string, string>, ready: new Set<() => void>() }));
 const openPanel = vi.hoisted(() => vi.fn(async () => undefined));
 const raisePanel = vi.hoisted(() => vi.fn(async () => undefined));
 const raisedState = vi.hoisted(() => ({ value: null as unknown }));
 const noop = () => undefined;
 const unsubscribe = () => noop;
 vi.mock("./obr", () => ({
-  OBR: { isAvailable: true, isReady: true, onReady: (callback: () => void) => callback(), room: { id: "r1", getPermissions: async () => [], onPermissionsChange: unsubscribe }, party: { onChange: unsubscribe }, scene: { isReady: async () => false, onReadyChange: unsubscribe, items: { onChange: unsubscribe, getItems: async () => viewer.tokens } }, player: { getRole: async () => viewer.role }, popover: { close: async () => undefined }, notification: { show: async () => undefined } },
+  OBR: { isAvailable: true, isReady: true, onReady: (callback: () => void) => callback(), room: { id: "r1", getPermissions: async () => [], onPermissionsChange: unsubscribe }, party: { onChange: unsubscribe }, scene: { isReady: async () => false, onReadyChange: (callback: () => void) => { tokenScene.ready.add(callback); return () => tokenScene.ready.delete(callback); }, items: { onChange: unsubscribe, getItems: async () => viewer.tokens } }, player: { getRole: async () => viewer.role }, popover: { close: async () => undefined }, notification: { show: async () => undefined } },
   DEFAULT_PERMISSIONS: { playersEditInventory: true, playersImportContent: false, playersManageTurns: false },
   getPlayerInfo: async () => ({ id: viewer.name, ...viewer }),
   getTurnState: async () => ({ round: 1, activeIndex: 0, entries: viewer.turns }),
   setTurnState: saveTurns, setCharacterTokensInitiative: setInitiative,
   getSharedInventory: async () => [], getPermissions: async () => ({ playersEditInventory: true, playersImportContent: false, playersManageTurns: false }),
-  getPartyCharacters: async () => [], getPartyMembers: async () => [{ id: "marco", name: "Marco", role: "PLAYER" }], getTokenImages: async () => ({}),
+  getPartyCharacters: async () => [], getPartyMembers: async () => [{ id: "marco", name: "Marco", role: "PLAYER" }], getTokenImages: async () => tokenScene.images,
   onTurnStateChange: unsubscribe, onBroadcastMessage: unsubscribe, onSharedInventoryChange: unsubscribe, onPermissionsChange: unsubscribe,
   onPartyCharactersChange: unsubscribe, onSheetsChanged: unsubscribe, notifySheetsChanged: noop,
   getCharacterTokens: async () => [], highlightToken: async () => undefined, setTokenCharacter: async () => undefined, setTokenOwner: async () => undefined,
@@ -1984,6 +1985,30 @@ it("Turno successivo mostra subito turno e PF rigenerati; se Owlbear non salva t
   await settle();
   expect(hp()).toBe("5");
   expect(host.querySelector(".turn-row.current")?.textContent).toContain("Goblin");
+});
+
+it("le immagini dei mostri nei turni arrivano quando la mappa è pronta, anche se il pannello si è caricato prima", async () => {
+  viewer.turns = [{ id: "t1", name: "Guard", initiative: 1, tokenId: "token-guard" }];
+  await act(async () => root.render(<App/>));
+  await settle();
+  await click("Turni");
+  expect(host.querySelector(".turn-avatar img")).toBeNull();
+  tokenScene.images = { "token-guard": "https://owlbear.example/guard.png" };
+  await act(async () => tokenScene.ready.forEach((callback) => callback()));
+  await settle();
+  expect(host.querySelector(".turn-avatar img")?.getAttribute("src")).toBe("https://owlbear.example/guard.png");
+  tokenScene.images = {};
+});
+
+it("un mostro nei turni senza token leggibile mostra l'immagine del Bestiario", async () => {
+  const { import5eToolsMonsters } = await import("./import5etools");
+  const guard = { ...import5eToolsMonsters({ monster: [{ name: "Guard", source: "XMM" }] })[0], id: "guard", image: "https://bestiary.example/guard.webp" };
+  localStorage.setItem(STORAGE_MONSTERS, JSON.stringify([guard]));
+  viewer.turns = [{ id: "t1", name: "Guard", initiative: 1, tokenId: "altra-scena", characterId: "guard" }];
+  await act(async () => root.render(<App/>));
+  await settle();
+  await click("Turni");
+  expect(host.querySelector(".turn-avatar img")?.getAttribute("src")).toBe("https://bestiary.example/guard.webp");
 });
 
 it("l'iniziativa dalla scheda entra nei turni senza aspettare il salvataggio della chat", async () => {
