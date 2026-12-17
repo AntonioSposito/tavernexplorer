@@ -230,7 +230,7 @@ export function import5eToolsMonsters(source: unknown): MonsterSheet[] {
   });
 }
 
-// --- Oggetti (items-base.json + items.json) ---
+// --- Oggetti (items-base.json + items.json + magicvariants.json) ---
 
 export interface FiveToolsItem {
   id: string;
@@ -269,17 +269,42 @@ function itemProperties(row: Obj): string | undefined {
   const parts = array(row.property).map(code).map((key) => PROPERTIES[key] ?? key);
   if (row.dmg1) parts.unshift(`${text(row.dmg1)}${row.dmgType ? ` ${DAMAGE_TYPES[text(row.dmgType)] ?? text(row.dmgType)}` : ""}${row.dmg2 ? ` (${text(row.dmg2)} a due mani)` : ""}`);
   if (row.range) parts.push(`Gittata ${text(row.range)}`);
+  // Letto da actionFromItem: diventa il Bonus magico dell'azione.
+  if (row.bonusWeapon) parts.push(`Bonus magico ${text(row.bonusWeapon)}`);
   array(row.mastery).map(code).forEach((mastery) => parts.push(`Mastery: ${mastery}`));
   return parts.join(", ") || undefined;
 }
 
+// Varianti magiche generiche (magicvariants.json): "Silvered Weapon" vale per ogni arma e diventa "Silvered Longsword"…
+// Solo 2024, sia la variante sia l'oggetto di base. Le confezioni (Arrows (20)) restano fuori, come su 5e.tools.
+const VARIANT_SOURCES = ["XPHB", "XDMG"];
+function magicVariants(variantsFile: unknown, bases: Obj[]): Obj[] {
+  const has = (base: Obj, [key, wanted]: [string, unknown]) => {
+    const values = (Array.isArray(base[key]) ? base[key] : [base[key]]).map((value) => obj(value).uid ?? value);
+    return (Array.isArray(wanted) ? wanted : [wanted]).some((value) => values.includes(value));
+  };
+  const usable = bases.filter((base) => VARIANT_SOURCES.includes(text(base.source)) && !array(base.reprintedAs).length && !base.packContents);
+  return array(obj(variantsFile).magicvariant).map(obj).flatMap((variant) => {
+    const inherits = obj(variant.inherits);
+    if (!VARIANT_SOURCES.includes(text(inherits.source)) || array(variant.reprintedAs).length || array(inherits.reprintedAs).length) return [];
+    // Nel testo "{=bonusWeapon}" sta per il valore della variante.
+    const entries = JSON.parse(JSON.stringify(array(inherits.entries)).replace(/\{=(\w+)}/g, (_, key: string) => text(inherits[key]))) as unknown[];
+    return usable
+      .filter((base) => array(variant.requires).some((rule) => Object.entries(obj(rule)).every((entry) => has(base, entry))) && !Object.entries(obj(variant.excludes)).some((entry) => has(base, entry)))
+      .map((base): Obj => ({ ...base, ...inherits, name: `${text(inherits.namePrefix)}${text(base.name)}${text(inherits.nameSuffix)}`, entries: [...array(base.entries), ...entries] }));
+  });
+}
+
 // Edizione 2024 prima: gli oggetti ristampati (reprintedAs) sono nascosti, resta la versione nuova.
 // Ci sono anche i gruppi (itemGroup, es. Arcane Focus), con l'elenco delle varianti nella descrizione.
-export async function import5eToolsItems(baseFile: unknown, itemsFile: unknown): Promise<FiveToolsItem[]> {
+export async function import5eToolsItems(baseFile: unknown, itemsFile: unknown, variantsFile?: unknown): Promise<FiveToolsItem[]> {
   const groups = array(obj(itemsFile).itemGroup).map(obj).map((row): Obj => ({ ...row, entries: [...array(row.entries), ...array(row.items).length ? [`Varianti: ${array(row.items).map((item) => text(item).split("|")[0]).join(", ")}.`] : []] }));
   // Gli oggetti "_copy" partono dall'originale con le modifiche _mod, come i mostri; senza originale restano fuori.
   const all = await resolveCopies([...array(obj(baseFile).baseitem), ...array(obj(itemsFile).item)].map(obj), async () => undefined);
-  const rows = [...all, ...groups].filter((row) => text(row.name) && !row._copy && !array(row.reprintedAs).length);
+  // Qualche combinazione è già un oggetto a sé (+1 Shield): resta quello.
+  const existing = new Set(all.map((row) => `${text(row.name)}|${text(row.source)}`));
+  const variants = magicVariants(variantsFile, all.slice(0, array(obj(baseFile).baseitem).length)).filter((row) => !existing.has(`${text(row.name)}|${text(row.source)}`));
+  const rows = [...all, ...groups, ...variants].filter((row) => text(row.name) && !row._copy && !array(row.reprintedAs).length);
   // Regole delle maestrie delle armi (items-base.json → itemMastery), per nome.
   const masteries = new Map(array(obj(baseFile).itemMastery).map(obj).map((row) => [text(row.name), renderEntries(row.entries)]));
   // Armi magiche senza maestria (es. Flame Tongue): quella dell'arma di base con lo stesso nome (baseItem).

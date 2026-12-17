@@ -83,6 +83,7 @@ export function actionFromItem(item: InventoryEntry, sheet: CharacterSheet): Act
   const mod = (ability: string) => sheet.abilities[ability]?.mod ?? 0;
   const ability = has("ammunition") ? "dexterity" : has("finesse") && mod("dexterity") > mod("strength") ? "dexterity" : "strength";
   const range = properties.find((part) => /^gittata /i.test(part))?.replace(/^gittata /i, "");
+  const magicBonus = Number(properties.map((part) => /^bonus magico \+?(\d+)$/i.exec(part)?.[1]).find(Boolean)) || undefined;
   const weapon = weaponFromName(item.name);
   // Le armi del PHB hanno tipo e portata dal nome (attackReach); per le altre valgono le proprietà.
   const attackType = has("ammunition") || range && !has("thrown") ? "ranged" : has("thrown") ? "both" : "melee";
@@ -90,7 +91,7 @@ export function actionFromItem(item: InventoryEntry, sheet: CharacterSheet): Act
   return {
     id: crypto.randomUUID(), name: item.name, description: item.description, range,
     ...!weapon && damage && reach,
-    attack: { ability, bonus: 0, proficient: true }, critRange: 20,
+    attack: { ability, bonus: 0, proficient: true }, critRange: 20, ...magicBonus && { magicBonus },
     damages: damage ? [{ dice: damage[1], ability, bonus: 0, type: damage[2], critDice: damage[1] }] : [],
     // La maestria segue Weapon Mastery.
     ...weapon && { weapon },

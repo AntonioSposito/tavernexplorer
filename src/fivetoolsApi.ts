@@ -127,7 +127,7 @@ export function loadSpells(): Promise<SpellOption[]> {
 let itemsCache: Promise<FiveToolsItem[]> | null = null;
 // ~3 MB: scaricati alla prima ricerca e tenuti finché la pagina è aperta; un errore permette di riprovare.
 export function loadItems(): Promise<FiveToolsItem[]> {
-  itemsCache ??= Promise.all([request("items-base.json"), request("items.json")]).then(([base, items]) => import5eToolsItems(base, items));
+  itemsCache ??= Promise.all([request("items-base.json"), request("items.json"), request("magicvariants.json")]).then(([base, items, variants]) => import5eToolsItems(base, items, variants));
   itemsCache.catch(() => { itemsCache = null; });
   return itemsCache;
 }

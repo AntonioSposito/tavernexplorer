@@ -233,6 +233,11 @@ Le schede e i mostri condivisi della libreria sono salvati sul server TavernExpl
 l'API: i permessi della libreria sono applicati solo dall'estensione. È
 consigliato esportare backup regolari con **Esporta tutto**.
 
+L'import degli oggetti comprende le varianti magiche 2024 (armi e armature +1/+2/+3,
+Silvered, Flame Tongue…), create nel browser combinando `magicvariants.json` con gli
+oggetti di base. "Crea azione" compila il Bonus magico; gli altri effetti, come il
+dado in più, restano nella descrizione e si tirano a mano.
+
 ## Profili di regole
 
 Il modello salva `ruleset.id` e `ruleset.version`. I calcoli specifici sono in
@@ -300,7 +305,7 @@ La GitHub Action esegue build, lint e test su ogni push a `main` e sulle pull
 request; su un fork i workflow vanno prima abilitati nella tab Actions di GitHub. Il
 progetto Vercel collegato a GitHub pubblica automaticamente i push su `main`.
 
-## Limiti della versione 0.68.1
+## Limiti della versione 0.69.0
 
 - L'importatore richiede il blocco `normalized` di `roll20-sheet-export`.
 - Le formule ricavate dalle descrizioni vengono segnalate nelle note d'import.
