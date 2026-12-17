@@ -12,7 +12,6 @@ export const STORAGE_MESSAGES = `${EXTENSION_ID}/messages/v1`;
 export const STORAGE_MESSAGES_SEEN = `${EXTENSION_ID}/messages-seen/v1`;
 export const STORAGE_MONSTERS = `${EXTENSION_ID}/monsters/v1`;
 export const STORAGE_CAMPAIGNS = `${EXTENSION_ID}/campaigns/v1`;
-export const STORAGE_SHARED_INVENTORY = `${EXTENSION_ID}/shared-inventory/v1`;
 export const STORAGE_CLOUD_CACHE = `${EXTENSION_ID}/cloud-cache/v1`;
 export const STORAGE_PHONE_TABS_ON_TOP = `${EXTENSION_ID}/phone-tabs-on-top/v1`;
 export const STORAGE_PHONE_SESSION = `${EXTENSION_ID}/phone-session/v1`;
@@ -22,6 +21,9 @@ export const STORAGE_EQUIPPED_FIRST = `${EXTENSION_ID}/inventory-equipped-first/
 export const STORAGE_LIBRARY_SORT = `${EXTENSION_ID}/library-alphabetical/v1`;
 export const STORAGE_TOKEN_IMAGES = `${EXTENSION_ID}/token-images/v1`;
 export const STORAGE_LAST_SHEET = `${EXTENSION_ID}/last-sheet/v1`;
+// Voce della libreria cloud con l'inventario comune della stanza.
+export const STASH_ID = "shared-inventory";
+// Vecchio posto dell'inventario comune: si legge solo per crearne la voce nella libreria.
 export const INVENTORY_META_KEY = `${EXTENSION_ID}/shared-inventory`;
 export const PERMISSIONS_META_KEY = `${EXTENSION_ID}/permissions`;
 export const ROLL_LABEL_META_KEY = `${EXTENSION_ID}/roll-label`;

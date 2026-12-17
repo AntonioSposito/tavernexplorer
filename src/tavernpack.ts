@@ -42,7 +42,7 @@ function validateMonster(value: unknown): boolean {
     && ["traits", "actions", "reactions", "legendaryActions"].every((key) => Array.isArray(monster[key]));
 }
 
-export function createTavernPack(data: { characters: CharacterSheet[]; monsters: MonsterSheet[]; sharedInventory: SharedInventoryItem[]; session?: { messages: ChatMessage[]; turnState: TurnState } }): TavernPack {
+export function createTavernPack(data: { characters: CharacterSheet[]; monsters: MonsterSheet[]; sharedInventory: SharedInventoryItem[]; sharedCurrency?: Record<string, number>; session?: { messages: ChatMessage[]; turnState: TurnState } }): TavernPack {
   return {
     $schema: "https://tavernexplorer-eta.vercel.app/tavernpack.schema.json",
     format: "tavernpack",
@@ -60,7 +60,8 @@ export function parseTavernPack(value: unknown): TavernPack {
   requireShape(!!data, "TavernPack: dati mancanti");
   requireShape(Array.isArray(data?.characters) && data.characters.every((sheet: unknown) => { try { parseCharacterSheet(sheet); return true; } catch { return false; } }), "TavernPack: schede");
   requireShape(Array.isArray(data?.monsters) && data.monsters.every(validateMonster), "TavernPack: mostri");
-  requireShape(Array.isArray(data?.sharedInventory) && data.sharedInventory.every((item: unknown) => { const row = record(item); return !!row && typeof row.id === "string" && typeof row.name === "string" && typeof row.quantity === "number"; }), "TavernPack: inventario");
+  requireShape(Array.isArray(data?.sharedInventory) && data.sharedInventory.every((item: unknown) => { const row = record(item); return !!row && typeof row.id === "string" && typeof row.name === "string" && typeof row.quantity === "number" && (row.modifiers === undefined || Array.isArray(row.modifiers)); }), "TavernPack: inventario");
+  requireShape(data?.sharedCurrency === undefined || !!record(data.sharedCurrency) && Object.values(data.sharedCurrency as object).every((value) => typeof value === "number" && value >= 0), "TavernPack: monete comuni");
   const session = record(data?.session);
   requireShape(data?.session === undefined || !!session && Array.isArray(session.messages) && Array.isArray(record(session.turnState)?.entries), "TavernPack: sessione");
   return pack as unknown as TavernPack;

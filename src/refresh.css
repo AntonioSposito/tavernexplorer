@@ -41,7 +41,7 @@ body {
 .app-tabs span { background: hsl(var(--secondary)); }
 .app-tabs span.unread { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); font-weight: 700; }
 .paper, .entry, .inventory-row, .library-card, .message, .metric, .abilities button,
-.turn-list article, .ui-card, .remote-import, .inventory-form { background: hsl(var(--card)); border-color: hsl(var(--border)); color: hsl(var(--foreground)); }
+.turn-list article, .ui-card, .remote-import { background: hsl(var(--card)); border-color: hsl(var(--border)); color: hsl(var(--foreground)); }
 .hero h1, .paper h2, .stack h2, .metric strong, .spell-head strong, .turn-header strong,
 .currency strong, .roll-result strong, .empty h2 { color: hsl(var(--primary)); }
 .hero img, .character-open img { border-color: hsl(var(--primary) / .6); }
@@ -55,7 +55,7 @@ body {
 .message.fresh { animation: message-fresh 5s ease-out; }
 @keyframes message-fresh { from { background: hsl(var(--primary) / .28); box-shadow: 0 0 0 2px hsl(var(--primary) / .75); } }
 .message h3 { color: hsl(262 76% 76%); }
-.roll-result, .shared-row { border-color: hsl(var(--border)); }
+.roll-result { border-color: hsl(var(--border)); }
 .danger { color: hsl(0 75% 72%); }
 .ui-button:hover:not(:disabled), .primary:hover:not(:disabled) { filter: brightness(1.08); }
 

@@ -197,6 +197,72 @@ it("una modifica fatta mentre la precedente si salva parte dopo, senza conflitto
   expect(hp(other.state.entries[0])).toBe(4);
 });
 
+const { moveItem, newStash } = await import("./sharedInventory");
+type Bag = { id: string; inventory: Array<{ id: string; count: number }> };
+const bag = (state: LibraryState, id: string) => (state.entries.find((entry) => entry.sheet.id === id)?.sheet as unknown as Bag | undefined)?.inventory.map((item) => item.count);
+async function openWithStash(name: string, stashCount = 0) {
+  let state: LibraryState = { entries: [], offline: false, conflict: null };
+  const library = createCloudLibrary({ room: "r1", viewer: { name, role: "GM" }, onChange: (next) => { state = next; }, fetch: fakeFetch, debounceMs: 100, loadStash: async () => newStash(stashCount ? [{ id: "old", name: "Torcia", count: stashCount, equipped: false }] : []) });
+  await library.refresh();
+  return { library, get state() { return state; } };
+}
+const withItem = (id: string, count: number) => { const entry = pc(id); Object.assign(entry.sheet, { inventory: count ? [{ id: "i", name: "Corda", count, equipped: false }] : [], currency: {} }); return entry; };
+const move = (library: { change: ReturnType<typeof createCloudLibrary>["change"] }, from: string, to: string, count: number, itemId = "i") => library.change([from, to], (entries) => { moveItem(entries[0].sheet as never, entries[1].sheet as never, itemId, count, `n${Math.random()}`); return entries; });
+const STASH = "shared-inventory";
+
+it("lo spostamento si vede subito, tocca le due voci insieme e crea l'inventario comune con i vecchi oggetti", async () => {
+  const gm = await openWithStash("GM", 3);
+  expect(bag(gm.state, STASH)).toEqual([3]);
+  expect(store.get("te:room:r1:sheets")?.size).toBe(0);
+  await gm.library.add(withItem("ada", 5));
+  const done = move(gm.library, "ada", STASH, 2);
+  await Promise.resolve();
+  expect([bag(gm.state, "ada"), bag(gm.state, STASH)]).toEqual([[3], [3, 2]]);
+  await done;
+  const other = await openWithStash("Altro");
+  expect([bag(other.state, "ada"), bag(other.state, STASH)]).toEqual([[3], [3, 2]]);
+});
+
+it("due che modificano insieme l'inventario comune non si cancellano; l'ultimo oggetto va a uno solo", async () => {
+  const first = await openWithStash("GM");
+  await first.library.add(withItem("ada", 1)); await first.library.add(withItem("bea", 4));
+  const second = await openWithStash("Altro");
+  await move(first.library, "ada", STASH, 1);
+  // second ha ancora le versioni vecchie: rifà lo spostamento su quelle nuove.
+  await move(second.library, "bea", STASH, 4);
+  expect(bag(second.state, STASH)).toEqual([5]);
+  await first.library.refresh();
+  const id = (first.state.entries.find((entry) => entry.sheet.id === STASH)!.sheet as unknown as Bag).inventory[0].id;
+  await move(first.library, STASH, "ada", 5, id);
+  await expect(move(second.library, STASH, "bea", 5, id)).rejects.toThrow("non è più disponibile");
+  expect([bag(second.state, "bea"), bag(second.state, STASH)]).toEqual([[], []]);
+});
+
+it("se la rete cade lo spostamento si annulla e non tocca il resto", async () => {
+  const gm = await openWithStash("GM");
+  await gm.library.add(withItem("ada", 5));
+  online = false;
+  await expect(move(gm.library, "ada", STASH, 5)).rejects.toThrow("server non raggiungibile");
+  expect([bag(gm.state, "ada"), bag(gm.state, STASH)]).toEqual([[5], []]);
+  online = true;
+  await gm.library.refresh();
+  expect([bag(gm.state, "ada"), bag(gm.state, STASH)]).toEqual([[5], []]);
+});
+
+it("le modifiche in attesa e quelle fatte durante lo spostamento non si perdono", async () => {
+  const gm = await openWithStash("GM");
+  await gm.library.add(withItem("ada", 5));
+  const setHp = (value: number) => gm.library.update("ada", (entry) => { (entry.sheet as { combat: { hp: { current: number } } }).combat.hp.current = value; return entry; });
+  setHp(4);
+  const done = move(gm.library, "ada", STASH, 5);
+  gm.library.update("ada", (entry) => ({ ...entry, sheet: { ...entry.sheet, name: "Ada II" } }) as CloudSheet);
+  await done;
+  expect(await gm.library.saveNow()).toBe(true);
+  const ada = (await openWithStash("Altro")).state.entries.find((entry) => entry.sheet.id === "ada");
+  expect(hp(ada)).toBe(4);
+  expect(ada!.sheet).toMatchObject({ name: "Ada II", inventory: [] });
+});
+
 it("una voce nuova si vede subito, le modifiche fatte mentre si salva non si perdono, e se il salvataggio fallisce sparisce", async () => {
   let release: (fail: boolean) => void = () => undefined;
   let state: LibraryState = { entries: [], offline: false, conflict: null };

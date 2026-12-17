@@ -87,8 +87,10 @@
 /* Risorse (con Riposi sotto) e Competenze affiancate; una colonna se la finestra è stretta. */
 .sheet-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; align-items: start; }
 /* Zaino come Roll20: equipaggiato, quantità, nome, peso; dettagli nella riga richiudibile. */
-.inventory-head, .inventory-item > summary { display: grid; grid-template-columns: 2.6rem 2.8rem 2.6rem minmax(0, 1fr) 4rem 4.25rem; align-items: center; gap: .5rem; }
+.inventory-head, .inventory-item > summary { display: grid; grid-template-columns: var(--equip-column, 2.6rem) 2.8rem 2.6rem minmax(0, 1fr) 4rem 4.25rem; align-items: center; gap: .5rem; }
 .inventory-head { padding: 0 .25rem; white-space: nowrap; color: hsl(var(--muted-foreground)); font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; }
+/* Inventario comune: nessuno equipaggia, la prima colonna si chiude. */
+.inventory-panel.shared { --equip-column: 0; }
 /* Intestazioni allineate come i valori: Equip., Qtà e Peso al centro, Nome a sinistra. */
 .inventory-head span:nth-child(1), .inventory-head span:nth-child(2), .inventory-head span:nth-child(5) { text-align: center; }
 .inventory-item > summary > input[type="checkbox"] { justify-self: center; margin: 0; }
@@ -104,7 +106,7 @@
 input.inventory-qty { width: 100%; min-width: 0; padding: .2rem; border: 1px solid hsl(var(--input)); border-radius: 6px; background: hsl(var(--background)); color: hsl(var(--foreground)); text-align: center; }
 /* Schermi stretti: colonne fisse più piccole e niente icona, altrimenti al nome resta quasi zero spazio. */
 @media (max-width: 480px) {
-  .inventory-head, .inventory-item > summary { grid-template-columns: 2.6rem 2.4rem minmax(0, 1fr) 3rem 4.25rem; gap: .35rem; }
+  .inventory-head, .inventory-item > summary { grid-template-columns: var(--equip-column, 2.6rem) 2.4rem minmax(0, 1fr) 3rem 4.25rem; gap: .35rem; }
   .inventory-head span:nth-child(3), .inventory-item .inventory-icon { display: none; }
   .inventory-body { padding-left: .25rem; }
   /* Il nome sta su una riga sua sopra equip., quantità, peso e icone: così non si schiaccia. */

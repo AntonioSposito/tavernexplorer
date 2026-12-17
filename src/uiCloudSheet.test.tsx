@@ -23,20 +23,24 @@ const viewer = vi.hoisted(() => ({ name: "GM", role: "GM" as "GM" | "PLAYER", to
 const saveTurns = vi.hoisted(() => vi.fn<(state: { entries: unknown[] }) => Promise<void>>(async () => undefined));
 const setInitiative = vi.hoisted(() => vi.fn(async () => undefined));
 const tokenScene = vi.hoisted(() => ({ images: {} as Record<string, string>, ready: new Set<() => void>() }));
+// Vecchio inventario comune nei metadata della stanza.
+const legacyInventory = vi.hoisted(() => ({ items: [] as unknown[] }));
+const permissions = vi.hoisted(() => ({ receive: (() => undefined) as (value: unknown) => void }));
+const notify = vi.hoisted(() => vi.fn(async () => undefined));
 const openPanel = vi.hoisted(() => vi.fn(async () => undefined));
 const raisePanel = vi.hoisted(() => vi.fn(async () => undefined));
 const raisedState = vi.hoisted(() => ({ value: null as unknown }));
 const noop = () => undefined;
 const unsubscribe = () => noop;
 vi.mock("./obr", () => ({
-  OBR: { isAvailable: true, isReady: true, onReady: (callback: () => void) => callback(), room: { id: "r1", getPermissions: async () => [], onPermissionsChange: unsubscribe }, party: { onChange: unsubscribe }, scene: { isReady: async () => false, onReadyChange: (callback: () => void) => { tokenScene.ready.add(callback); return () => tokenScene.ready.delete(callback); }, items: { onChange: unsubscribe, getItems: async () => viewer.tokens } }, player: { getRole: async () => viewer.role }, popover: { close: async () => undefined }, notification: { show: async () => undefined } },
+  OBR: { isAvailable: true, isReady: true, onReady: (callback: () => void) => callback(), room: { id: "r1", getPermissions: async () => [], onPermissionsChange: unsubscribe }, party: { onChange: unsubscribe }, scene: { isReady: async () => false, onReadyChange: (callback: () => void) => { tokenScene.ready.add(callback); return () => tokenScene.ready.delete(callback); }, items: { onChange: unsubscribe, getItems: async () => viewer.tokens } }, player: { getRole: async () => viewer.role }, popover: { close: async () => undefined }, notification: { show: notify } },
   DEFAULT_PERMISSIONS: { playersEditInventory: true, playersImportContent: false, playersManageTurns: false },
   getPlayerInfo: async () => ({ id: viewer.name, ...viewer }),
   getTurnState: async () => ({ round: 1, activeIndex: 0, entries: viewer.turns }),
   setTurnState: saveTurns, setCharacterTokensInitiative: setInitiative,
-  getSharedInventory: async () => [], getPermissions: async () => ({ playersEditInventory: true, playersImportContent: false, playersManageTurns: false }),
+  getSharedInventory: async () => legacyInventory.items, getPermissions: async () => ({ playersEditInventory: true, playersImportContent: false, playersManageTurns: false }),
   getPartyCharacters: async () => [], getPartyMembers: async () => [{ id: "marco", name: "Marco", role: "PLAYER" }], getTokenImages: async () => tokenScene.images,
-  onTurnStateChange: unsubscribe, onBroadcastMessage: unsubscribe, onSharedInventoryChange: unsubscribe, onPermissionsChange: unsubscribe,
+  onTurnStateChange: unsubscribe, onBroadcastMessage: unsubscribe, onPermissionsChange: (callback: (value: unknown) => void) => { permissions.receive = callback; return noop; },
   onPartyCharactersChange: unsubscribe, onSheetsChanged: unsubscribe, notifySheetsChanged: noop,
   getCharacterTokens: async () => [], highlightToken: async () => undefined, setTokenCharacter: async () => undefined, setTokenOwner: async () => undefined,
   setActiveCharacter: async () => undefined, showRollOnMap: async () => undefined, broadcastMessage: async () => undefined,
@@ -56,7 +60,7 @@ beforeEach(() => {
   Object.defineProperty(globalThis, "crypto", { configurable: true, value: webcrypto });
   Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", { configurable: true, value: true });
   vi.stubGlobal("fetch", apiFetch);
-  viewer.name = "GM"; viewer.role = "GM"; viewer.tokens = []; viewer.turns = [];
+  viewer.name = "GM"; viewer.role = "GM"; viewer.tokens = []; viewer.turns = []; legacyInventory.items = [];
   store.clear(); localStorage.clear(); host = document.createElement("div"); document.body.append(host); root = createRoot(host);
 });
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.unstubAllGlobals(); window.history.replaceState(null, "", "/"); });
@@ -2083,6 +2087,8 @@ it("dal telefono il turno cambia subito, una rilettura più vecchia non lo ripor
 });
 
 const stored = (id: string) => JSON.parse(store.get("te:room:r1:sheets")?.get(id) ?? "null")?.sheet;
+const lastMessage = () => JSON.parse(localStorage.getItem(STORAGE_MESSAGES) ?? "[]").at(-1);
+const submitDialog = () => act(async () => host.querySelector<HTMLFormElement>(".ui-dialog form")!.requestSubmit());
 const putPc = (name: string, edit: string[], extra = {}) => apiFetch("/api/sheets", { method: "PUT", body: JSON.stringify({ room: "r1", rev: 0, entry: { kind: "pc", sheet: { ...createBlankSheet(name), id: name.toLowerCase(), ...extra }, acl: { view: [], edit }, updatedBy: "GM" } }) });
 
 it("doppio clic su Mostra in chat: un messaggio solo; voci diverse, o la stessa più tardi, si mandano", async () => {
@@ -2126,6 +2132,7 @@ it.each<[string, string[], string, string, () => unknown[]]>([
   ["competenza", ["+ Nuova competenza"], 'input[aria-label="Nome competenza"]', "", () => stored("ada").proficiencies],
   ["difesa", ["+ Nuova difesa o senso"], 'input[aria-label="Nome difesa"]', "", () => stored("ada").defenses],
   ["effetto", ["Modifica", "Aggiungi"], 'input[aria-label="Nome effetto"]', "", () => stored("ada").effects],
+  ["oggetto comune", ["Inventario comune", "+ Nuovo oggetto"], 'input[aria-label="Nome oggetto"]', "", () => stored("shared-inventory").inventory],
   ["mostro", ["Bestiario", "Nuovo mostro"], 'input[aria-label="Nome del mostro"]', "", () => JSON.parse(localStorage.getItem(STORAGE_MONSTERS) ?? "[]")],
   ["personaggio", ["Libreria", "Nuovo personaggio"], 'input[aria-label="Nome del personaggio"]', "Scheda vuota", () => cloudEntries().filter((entry) => entry.sheet.name === "Doppio")],
 ])("doppio clic su Salva, una voce sola: %s", async (_name, path, field, label, saved) => {
@@ -2141,4 +2148,92 @@ it.each<[string, string[], string, string, () => unknown[]]>([
   await act(async () => save.click());
   await settle(2_200);
   expect(saved()).toHaveLength(1);
+});
+
+it("inventario comune: si crea, modifica ed elimina un oggetto, e l'aggiunta va in chat", async () => {
+  await act(async () => root.render(<App/>));
+  await settle();
+  await click("Inventario comune");
+  expect(host.querySelector("main form")).toBeNull();
+  await click("+ Nuovo oggetto");
+  expect(host.querySelector(".ui-dialog")?.textContent).toContain("Importa da 5e.tools");
+  expect(host.querySelector(".ui-dialog")?.textContent).not.toContain("Equipaggiato");
+  await type('input[aria-label="Nome oggetto"]', "Corda");
+  await type('input[aria-label="Peso oggetto"]', "2");
+  await submitDialog();
+  await settle();
+  expect(stored("shared-inventory").inventory).toMatchObject([{ name: "Corda", count: 1, weight: 4 }]);
+  expect(lastMessage()).toMatchObject({ kind: "share", author: "GM", visibility: "everyone", card: { name: "Corda", subtitle: "Aggiunto all'inventario comune" } });
+  await click("Modifica Corda");
+  await type('input[aria-label="Nome oggetto"]', "Corda di seta");
+  await submitDialog();
+  await settle();
+  expect(stored("shared-inventory").inventory).toMatchObject([{ name: "Corda di seta" }]);
+  await click("Modifica Corda di seta");
+  await click("Elimina");
+  await settle();
+  expect(stored("shared-inventory").inventory).toEqual([]);
+});
+
+it("un giocatore manda i suoi oggetti e monete all'inventario comune e li riprende solo per le schede che può modificare", async () => {
+  viewer.name = "Marco"; viewer.role = "PLAYER";
+  legacyInventory.items = [{ id: "old", name: "Torcia", quantity: 2, description: "", updatedAt: 1 }];
+  await putPc("Ada", ["Marco"], { inventory: [{ id: "i", name: "Frecce", count: 20, equipped: true }], currency: { gp: 10 } });
+  await putPc("Bea", []);
+  await act(async () => root.render(<App/>));
+  await settle();
+  await click("Zaino");
+  await act(async () => [...host.querySelectorAll<HTMLButtonElement>(".inventory-body button")].find((button) => button.textContent === "Sposta")!.click());
+  expect([...host.querySelectorAll('select[aria-label="Destinazione"] option')].map((option) => option.textContent)).toEqual(["Inventario comune"]);
+  await type('input[aria-label="Quantità da spostare"]', "5");
+  await submitDialog();
+  await settle();
+  expect(stored("ada").inventory).toMatchObject([{ name: "Frecce", count: 15, equipped: true }]);
+  expect(stored("shared-inventory").inventory).toMatchObject([{ name: "Torcia", count: 2 }, { name: "Frecce", count: 5, equipped: false }]);
+  expect(lastMessage()).toMatchObject({ author: "Ada", visibility: "everyone", card: { name: "Frecce", stats: [{ value: "5" }, { label: "Da", value: "Ada" }, { label: "A", value: "Inventario comune" }] } });
+  await click("Sposta monete");
+  await type('input[aria-label="Sposta Oro"]', "4");
+  await submitDialog();
+  await settle();
+  expect(stored("ada").currency.gp).toBe(6);
+  expect(stored("shared-inventory").currency.gp).toBe(4);
+  await click("Inventario comune");
+  await settle();
+  await act(async () => [...host.querySelectorAll<HTMLButtonElement>(".inventory-body button")].find((button) => button.textContent === "Sposta")!.click());
+  expect([...host.querySelectorAll('select[aria-label="Destinazione"] option')].map((option) => option.textContent)).toEqual(["Ada"]);
+  await submitDialog();
+  await settle();
+  expect(stored("ada").inventory.at(-1)).toMatchObject({ name: "Torcia", count: 2 });
+  expect(stored("shared-inventory").inventory).toMatchObject([{ name: "Frecce" }]);
+});
+
+it("se lo spostamento non si salva l'oggetto torna al suo posto, c'è un avviso e niente messaggio", async () => {
+  await putPc("Ada", [], { inventory: [{ id: "i", name: "Corda", count: 1, equipped: false }] });
+  let down = false;
+  vi.stubGlobal("fetch", (input: string, init?: RequestInit) => down && init?.method === "PUT" ? Promise.reject(new TypeError("Failed to fetch")) : apiFetch(input, init));
+  await act(async () => root.render(<App/>));
+  await settle();
+  await click("Zaino");
+  down = true;
+  await act(async () => [...host.querySelectorAll<HTMLButtonElement>(".inventory-body button")].find((button) => button.textContent === "Sposta")!.click());
+  await submitDialog();
+  await settle();
+  expect(host.querySelector(".inventory-name strong")?.textContent).toBe("Corda");
+  expect(notify).toHaveBeenCalledWith("Modifica non salvata: server non raggiungibile", "ERROR");
+  expect(lastMessage()).toBeUndefined();
+});
+
+it("inventario comune in sola lettura: il giocatore può solo mandare in chat", async () => {
+  viewer.name = "Marco"; viewer.role = "PLAYER";
+  legacyInventory.items = [{ id: "old", name: "Torcia", quantity: 2, description: "", updatedAt: 1 }];
+  await putPc("Ada", ["Marco"], { inventory: [{ id: "i", name: "Corda", count: 1, equipped: false }] });
+  await act(async () => root.render(<App/>));
+  await settle();
+  await act(async () => permissions.receive({ playersEditInventory: false, playersImportContent: false, playersManageTurns: false }));
+  await click("Inventario comune");
+  expect(host.textContent).toContain("sola lettura");
+  expect([...host.querySelectorAll("main .inventory-item button")].map((button) => button.getAttribute("aria-label"))).toEqual(["Mostra in chat Torcia"]);
+  await click("Scheda");
+  await click("Zaino");
+  expect([...host.querySelectorAll("button")].some((button) => button.textContent?.startsWith("Sposta"))).toBe(false);
 });

@@ -59,7 +59,7 @@ Marketplace Vercel, regione `fra1`):
 | `/api/sheets` | Schede, mostri condivisi, note e cartelle |
 | `/api/messages` | Messaggi “Tutti” e “Solo GM” |
 | `/api/bestiary` | Bestiario del GM, solo con il token GM |
-| `/api/room-state` | Copia di turni, inventario comune e permessi per chi è fuori da Owlbear |
+| `/api/room-state` | Copia di turni e permessi per chi è fuori da Owlbear |
 | `/api/join` | Accesso con password da fuori Owlbear |
 
 Richiedono le variabili `KV_REST_API_URL` e `KV_REST_API_TOKEN` (o
@@ -88,7 +88,7 @@ queste variabili d'ambiente:
   inserisce anche in **Impostazioni** dentro Owlbear, una volta per browser.
 
 Un deploy dà accesso a una sola stanza. Dopo 10 tentativi sbagliati bisogna
-aspettare 15 minuti. Turni, inventario comune e permessi passano dal telefono a Owlbear, e
+aspettare 15 minuti. Turni e permessi passano dal telefono a Owlbear, e
 viceversa, solo quando il GM ha la stanza aperta in Owlbear.
 
 ## Dati e sincronizzazione
@@ -106,7 +106,7 @@ viceversa, solo quando il GM ha la stanza aperta in Owlbear.
 - Owlbear documenta **200 MB di spazio cloud nel piano gratuito** per i dati
   dell'account ([piani e cloud storage](https://docs.owlbear.rodeo/docs/migration/migrate-from-1-to-2/#cloud-storage)).
   È distinto dai metadata della stanza usati qui per sincronizzare
-  inventario, turni e permessi. L'[API room](https://docs.owlbear.rodeo/extensions/apis/room/#setmetadata)
+  turni e permessi. L'[API room](https://docs.owlbear.rodeo/extensions/apis/room/#setmetadata)
   documenta per quei metadata un limite totale inferiore a **16 kB**.
 - I metadata condivisi della stanza sono controllati prima di ogni scrittura:
   TavernExplorer applica una propria soglia prudenziale di 14.000 byte, lasciando
@@ -122,7 +122,12 @@ viceversa, solo quando il GM ha la stanza aperta in Owlbear.
   colorati intorno al token, con il raggio in ft misurato dal bordo del token.
   Le gestisce chi può modificarne la scheda e le vedono tutti, tranne quelle dei
   token nascosti. La spunta accanto al nome le accende e le spegne. Togliendo il token dal turn order le sue auree spariscono.
-- Inventario comune: metadata della stanza Owlbear, con copia locale di sicurezza.
+- Inventario comune: una voce della libreria cloud della stanza, con oggetti completi
+  (peso, proprietà, modificatori, import da 5e.tools) e monete. Alla prima modifica
+  parte dagli oggetti che stavano nei metadata della stanza, che restano lì come copia.
+  Dallo zaino e dall'inventario comune si spostano oggetti e monete verso l'inventario
+  comune e le schede che si possono modificare: le due voci si salvano insieme, o
+  nessuna delle due. Aggiunte e spostamenti compaiono in chat per tutti.
 - Note (Journal, come su Roll20): note e cartelle salvate nella libreria cloud
   della stanza. Solo il GM crea note e cartelle e le organizza, anche
   trascinandole; per ogni nota sceglie chi può vederla e chi modificarla. Una
@@ -272,7 +277,7 @@ mai condiviso, che il server dà solo con il token GM).
 
 Da **Libreria → Esporta tutto** il GM scarica un file versionato conforme a
 `public/tavernpack.schema.json`: personaggi, mostri, inventario
-comune, messaggi e stato dei turni. Le note del Journal restano nella libreria
+comune con le monete, messaggi e stato dei turni. Le note del Journal restano nella libreria
 cloud e non sono incluse nel file. Lo stesso pulsante d'importazione accetta
 sia export Roll20 sia TavernPack.
 
@@ -305,7 +310,7 @@ La GitHub Action esegue build, lint e test su ogni push a `main` e sulle pull
 request; su un fork i workflow vanno prima abilitati nella tab Actions di GitHub. Il
 progetto Vercel collegato a GitHub pubblica automaticamente i push su `main`.
 
-## Limiti della versione 0.69.0
+## Limiti della versione 0.70.0
 
 - L'importatore richiede il blocco `normalized` di `roll20-sheet-export`.
 - Le formule ricavate dalle descrizioni vengono segnalate nelle note d'import.
@@ -327,9 +332,9 @@ progetto Vercel collegato a GitHub pubblica automaticamente i push su `main`.
   sono scrivibili dai client che usano l'estensione; l'[API room documentata](https://docs.owlbear.rodeo/extensions/apis/room/)
   non descrive ACL per singola chiave. Questi controlli proteggono dalle
   modifiche accidentali, non da un client ostile.
-- Inventario e turni restano nei metadata della stanza: l'API room
+- I turni restano nei metadata della stanza: l'API room
   documenta `getMetadata` e `setMetadata`, senza un'operazione di confronto e
-  scrittura atomica. Schede e note usano invece la libreria cloud, che scrive solo
+  scrittura atomica. Schede, note e inventario comune usano invece la libreria cloud, che scrive solo
   se la revisione attesa coincide. ACL applicate dal server richiedono
   un'identità verificabile dei giocatori (TE-20).
 - L'[API viewport](https://docs.owlbear.rodeo/extensions/apis/viewport/) consente

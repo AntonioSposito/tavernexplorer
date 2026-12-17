@@ -222,15 +222,6 @@ export async function getSharedInventory(): Promise<SharedInventoryItem[]> {
   return Array.isArray(metadata[INVENTORY_META_KEY]) ? metadata[INVENTORY_META_KEY] as unknown as SharedInventoryItem[] : [];
 }
 
-export async function setSharedInventory(items: SharedInventoryItem[]): Promise<void> {
-  if (OBR.isAvailable) await writeRoomMetadata({ [INVENTORY_META_KEY]: items });
-}
-
-export function onSharedInventoryChange(callback: (items: SharedInventoryItem[]) => void): () => void {
-  if (!OBR.isAvailable) return () => undefined;
-  return OBR.room.onMetadataChange((metadata) => callback(Array.isArray(metadata[INVENTORY_META_KEY]) ? metadata[INVENTORY_META_KEY] as unknown as SharedInventoryItem[] : []));
-}
-
 export async function getPermissions(): Promise<PermissionSettings> {
   if (!OBR.isAvailable) return DEFAULT_PERMISSIONS;
   const metadata = await OBR.room.getMetadata(); const value = metadata[PERMISSIONS_META_KEY];

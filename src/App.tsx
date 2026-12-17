@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type SyntheticEvent } from "react";
-import { ABILITY_LABELS, ABILITY_SHORT, ABILITY_TAGS, SKILL_ABILITIES, SKILL_LABELS, TOKEN_META_KEY } from "./constants";
+import { ABILITY_LABELS, ABILITY_SHORT, ABILITY_TAGS, SKILL_ABILITIES, SKILL_LABELS, STASH_ID, TOKEN_META_KEY } from "./constants";
 import { conditionRoll, isConcentration, rollSources, startConcentration, type D20Roll } from "./conditions";
 import { chatRollFormula, combineModes, roll, type RollResult } from "./dice";
 import { decodeLegacy } from "./roll20Text";
@@ -27,12 +27,14 @@ import { isSameCharacter, mergeReimport } from "./reimport";
 import { ArmorClassControl } from "./ArmorClassControl";
 import { CatalogDialog } from "./CatalogDialog";
 import { EntryIcon } from "./EntryIcon";
-import { COIN_LABELS, COINS } from "./coins";
+import { COIN_LABELS, COINS, coinsText } from "./coins";
+import { createBlankSheet } from "./blankSheet";
 import { BringFrontIcon, ChatIcon, EditIcon } from "./icons";
 import { screenScale, trackScreenScale } from "./screenScale";
-import { InventoryPanel } from "./InventoryPanel";
+import { InventoryPanel, type InventoryMoves } from "./InventoryPanel";
 import { DefensesPanel } from "./DefensesPanel";
 import { ProficiencyPanel } from "./ProficiencyPanel";
+import { fromShared, moveCoins, moveItem, newStash, toShared, type Holder } from "./sharedInventory";
 import { SheetOptionsPanel } from "./SheetOptionsPanel";
 import { TraitForm } from "./TraitForm";
 import { CreateResource, ResourceDialog, ResourcePanel } from "./ResourcePanel";
@@ -62,11 +64,11 @@ import { Alert, Button, Card, Dialog, Input, Select, Skeleton, Spinner } from ".
 import { ThemePicker } from "./ThemePicker";
 import {
   DEFAULT_PERMISSIONS, OBR, setCharacterTokensInitiative, addSelectedTokenToTurns, broadcastMessage, getPermissions, getPlayerInfo, getTurnState,
-  getSharedInventory, highlightToken, notifySheetsChanged, onSheetsChanged, getPartyMembers, onBroadcastMessage, onPermissionsChange, onSharedInventoryChange, onTurnStateChange, clearRaisedState, getFloatingPanelPosition, getFloatingPanelSize, getRaisedState, getScreenSize, getTokenImages, openFloatingPanel, raiseFloatingPanel, pickOwlbearImage, openPanelForPlayers, resizeFloatingPanel, type PanelSize, setActiveCharacter, setPermissions, setSharedInventory, setTurnState, showRollOnMap, uploadMonsterTokens,
+  getSharedInventory, highlightToken, notifySheetsChanged, onSheetsChanged, getPartyMembers, onBroadcastMessage, onPermissionsChange, onTurnStateChange, clearRaisedState, getFloatingPanelPosition, getFloatingPanelSize, getRaisedState, getScreenSize, getTokenImages, openFloatingPanel, raiseFloatingPanel, pickOwlbearImage, openPanelForPlayers, resizeFloatingPanel, type PanelSize, setActiveCharacter, setPermissions, setTurnState, showRollOnMap, uploadMonsterTokens,
 } from "./obr";
 import { initiativeRoll } from "./initiative";
 import { TOKEN_ACTIONS_ID, TOKEN_SHEET_SECTIONS, type TokenSheetSection } from "./tokenMenuActions";
-import type { ActionEntry, SheetTab, ResourceCounter, StatModifier, TraitEntry, AppTab, CharacterEffect, CharacterSheet, ChatMessage, JournalFolder, MonsterSheet, PermissionSettings, CloudSheet, Roll20Export, RollCard, RollMode, SharedInventoryItem, SpellEntry, TavernPack, TurnState, Visibility } from "./types";
+import type { ActionEntry, InventoryEntry, SharedStash, SheetTab, ResourceCounter, StatModifier, TraitEntry, AppTab, CharacterEffect, CharacterSheet, ChatMessage, JournalFolder, MonsterSheet, PermissionSettings, CloudSheet, Roll20Export, RollCard, RollMode, SharedInventoryItem, SpellEntry, TavernPack, TurnState, Visibility } from "./types";
 
 // Senza gli avvisi broadcast di Owlbear il telefono rilegge le schede più spesso.
 const PHONE_POLL_MS = 15_000;
@@ -77,6 +79,9 @@ const SHEET_TAB_LABELS: Record<SheetTab, string> = { main: "Base", actions: "Azi
 const signed = (value: number) => `${value >= 0 ? "+" : ""}${value}`;
 // Solo indirizzi: un'immagine incorporata (data:) gonfierebbe ogni messaggio salvato nel cloud.
 const chatAvatar = (url?: string) => url && /^https?:\/\//.test(url) ? url : undefined;
+// Prima voce dell'inventario comune di una stanza: parte dagli oggetti che stavano nei metadata.
+const stashFrom = (load: () => Promise<SharedInventoryItem[]>) => async (entries: CloudSheet[]) => newStash(fromShared(await load(), (id) => entries.find((entry) => entry.kind === "pc" && entry.sheet.id === id)?.sheet.name));
+
 const makeMessage = (partial: Partial<ChatMessage>): ChatMessage => ({
   id: crypto.randomUUID(), kind: "text", author: "Giocatore", body: "", visibility: "everyone", createdAt: Date.now(), ...partial,
 });
@@ -118,7 +123,6 @@ export default function App({ phone, onPhoneExit }: { phone?: PhoneSession; onPh
   const [messages, setMessages] = useState<ChatMessage[]>(storage.messages.get());
   const [gmToken, setGmToken] = useState(() => phone?.gmToken ?? storage.gmToken.get());
   const [monsters, setMonsters] = useState<MonsterSheet[]>(storage.monsters.get());
-  const [sharedInventory, setSharedInventoryState] = useState<SharedInventoryItem[]>(storage.sharedInventory.get());
   const [permissions, setPermissionState] = useState<PermissionSettings>(DEFAULT_PERMISSIONS);
   const [partyMembers, setPartyMembers] = useState<Array<{ id: string; name: string; role: "GM" | "PLAYER" }>>([]);
   const [selectedMonsterId, setSelectedMonsterId] = useState<string | null>(raised?.selectedMonsterId ?? null);
@@ -178,6 +182,8 @@ export default function App({ phone, onPhoneExit }: { phone?: PhoneSession; onPh
     try { libraryRef.current?.update(id, (entry) => ({ ...entry, sheet: update(entry.sheet as CharacterSheet) }) as CloudSheet); }
     catch (error) { setSyncNotice(error instanceof Error ? error.message : "Modifica non salvata"); }
   };
+  const stash = library.entries.find((entry) => entry.kind === "stash")?.sheet as SharedStash | undefined;
+  const stashEditable = !!stash && !library.offline && (player.role === "GM" || permissions.playersEditInventory);
   const updateActive = (update: (sheet: CharacterSheet) => CharacterSheet) => { if (active) updateSheet(active.id, update); };
 
   useEffect(() => {
@@ -185,7 +191,7 @@ export default function App({ phone, onPhoneExit }: { phone?: PhoneSession; onPh
       // Il ruolo qui decide solo l'interfaccia: i "Solo GM" li protegge il token, controllato dal server.
       const info = { id: `phone:${phone.name}`, name: phone.name, role: phone.gmToken ? "GM" as const : "PLAYER" as const };
       setPlayer(info);
-      const cloud = createCloudLibrary({ room: phone.room, viewer: info, onChange: setLibrary, pollMs: PHONE_POLL_MS });
+      const cloud = createCloudLibrary({ room: phone.room, viewer: info, onChange: setLibrary, pollMs: PHONE_POLL_MS, loadStash: stashFrom(async () => (await fetchRoomState(phone.room)).inventory?.value ?? []) });
       libraryRef.current = cloud;
       return cloud.start();
     }
@@ -194,7 +200,7 @@ export default function App({ phone, onPhoneExit }: { phone?: PhoneSession; onPh
       setPlayer(info);
       if (!import.meta.env.DEV) { setLibrary((state) => ({ ...state, loading: false })); return; }
       // In sviluppo le schede di prova stanno nel localStorage (devSheets): si provano creazione e salita di livello senza Owlbear.
-      const cloud = createCloudLibrary({ room: "dev", viewer: info, onChange: setLibrary, fetch: devSheetsFetch, debounceMs: 300 });
+      const cloud = createCloudLibrary({ room: "dev", viewer: info, onChange: setLibrary, fetch: devSheetsFetch, debounceMs: 300, loadStash: stashFrom(async () => []) });
       libraryRef.current = cloud;
       return cloud.start();
     }
@@ -206,7 +212,7 @@ export default function App({ phone, onPhoneExit }: { phone?: PhoneSession; onPh
       getPlayerInfo().then((info) => {
         if (disposed) return;
         setPlayer(info);
-        const cloud = createCloudLibrary({ room: OBR.room.id, viewer: info, onChange: setLibrary, notify: notifySheetsChanged, subscribe: onSheetsChanged });
+        const cloud = createCloudLibrary({ room: OBR.room.id, viewer: info, onChange: setLibrary, notify: notifySheetsChanged, subscribe: onSheetsChanged, loadStash: stashFrom(getSharedInventory) });
         libraryRef.current = cloud;
         stopLibrary = cloud.start();
         if (!floatingView) void migrateLocalSheets(cloud, info).catch((error) => setSyncNotice(error instanceof Error ? `Schede locali non caricate nel cloud: ${error.message}` : "Schede locali non caricate nel cloud"));
@@ -214,7 +220,6 @@ export default function App({ phone, onPhoneExit }: { phone?: PhoneSession; onPh
       });
       void publishGmMessageKey().catch((error) => OBR.notification.show(error instanceof Error ? error.message : "Chiave GM non disponibile", "ERROR"));
       getTurnState().then((state) => { setTurns(state); setTurnsLoading(false); });
-      getSharedInventory().then((items) => { if (items.length) { setSharedInventoryState(items); storage.sharedInventory.set(items); } });
       getPermissions().then(setPermissionState);
       getPartyMembers().then(setPartyMembers);
       const tokenId = new URLSearchParams(window.location.search).get("token");
@@ -236,13 +241,15 @@ export default function App({ phone, onPhoneExit }: { phone?: PhoneSession; onPh
           setMessages((current) => { const next = [...current.filter((item) => item.id !== message.id), message].slice(-200); storage.messages.set(next); return next; });
         });
       });
-      const stopInventory = onSharedInventoryChange((items) => { setSharedInventoryState(items); storage.sharedInventory.set(items); });
       const stopPermissions = onPermissionsChange(setPermissionState);
       const stopMembers = OBR.party.onChange((members) => setPartyMembers(members.map((member) => ({ id: member.id, name: member.name, role: member.role }))));
-      cleanup = () => { stopTurns(); stopMessages(); stopInventory(); stopPermissions(); stopMembers(); stopLibrary(); };
+      cleanup = () => { stopTurns(); stopMessages(); stopPermissions(); stopMembers(); stopLibrary(); };
     });
     return () => { disposed = true; cleanup(); };
   }, [floatingView, phone, raised]);
+
+  // Le modifiche dal telefono non avvisano Owlbear: aprendo l'inventario comune si rilegge subito.
+  useEffect(() => { if (tab === "shared") void libraryRef.current?.refresh(); }, [tab]);
 
   // Owlbear non raggiunge il telefono: la chat si rilegge dal cloud (solo la finestra principale; i pannelli la seguono da storage).
   const chatRoom = () => phone?.room ?? (OBR.isReady ? OBR.room.id : null);
@@ -260,12 +267,11 @@ export default function App({ phone, onPhoneExit }: { phone?: PhoneSession; onPh
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chatRoom dipende da phone e da OBR pronto, che arriva con player
   }, [phone, floatingView, gmToken, player.id, player.role]);
 
-  // Turni, inventario e permessi arrivano al telefono dal cloud: li tiene allineati lo sfondo Owlbear del GM.
+  // Turni e permessi arrivano al telefono dal cloud: li tiene allineati lo sfondo Owlbear del GM.
   useEffect(() => {
     if (!phone) return;
     const refresh = () => { const change = turnChanges.current; if (!document.hidden) void fetchRoomState(phone.room).then((state) => {
       if (state.turns && !turnWrites.current && change === turnChanges.current) { savedTurns.current = state.turns.value; setTurns(state.turns.value); }
-      if (state.inventory) { setSharedInventoryState(state.inventory.value); storage.sharedInventory.set(state.inventory.value); }
       if (state.permissions) setPermissionState({ ...DEFAULT_PERMISSIONS, ...state.permissions.value });
     }).catch(() => undefined); };
     refresh();
@@ -388,7 +394,7 @@ export default function App({ phone, onPhoneExit }: { phone?: PhoneSession; onPh
         const skipped = player.role === "GM" ? await addToLibrary(pack.data.characters) : pack.data.characters.length;
         if (skipped) setSyncNotice(`${skipped} schede del TavernPack non importate: già presenti nella libreria o riservate al GM.`);
         storeMonsters(pack.data.monsters);
-        await saveSharedInventory(pack.data.sharedInventory);
+        if (stashEditable) await changeInventories([STASH_ID], ([holder]) => { holder.inventory = fromShared(pack.data.sharedInventory, (id) => pack.data.characters.find((sheet) => sheet.id === id)?.name); holder.currency = pack.data.sharedCurrency ?? holder.currency; });
         if (pack.data.session) { saveMessages(pack.data.session.messages); await changeTurns(pack.data.session.turnState); }
         setActiveId(pack.data.characters[0]?.id ?? null); setTab("library"); return;
       }
@@ -501,15 +507,31 @@ export default function App({ phone, onPhoneExit }: { phone?: PhoneSession; onPh
   }
 
   function exportPack() {
-    const pack = createTavernPack({ characters, monsters, sharedInventory, session: { messages, turnState: turns } });
+    const pack = createTavernPack({ characters, monsters, sharedInventory: toShared(stash?.inventory ?? []), sharedCurrency: stash?.currency, session: { messages, turnState: turns } });
     const blob = new Blob([JSON.stringify(pack, null, 2)], { type: "application/json" });
     const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = `tavernexplorer-${new Date().toISOString().slice(0, 10)}.tavernpack.json`; link.click(); URL.revokeObjectURL(link.href);
   }
 
-  async function saveSharedInventory(items: SharedInventoryItem[]) {
-    if (player.role !== "GM" && !permissions.playersEditInventory) return;
-    await runAction(async () => { await (phone ? putRoomState(phone.room, "inventory", items) : setSharedInventory(items)); setSharedInventoryState(items); storage.sharedInventory.set(items); });
+  // Inventario comune e spostamenti: si vedono subito. I messaggi partono solo a salvataggio riuscito e li vedono tutti.
+  async function changeInventories(ids: string[], apply: (holders: Holder[]) => void, card?: RollCard): Promise<boolean> {
+    try {
+      if (!libraryRef.current) throw new Error("Apri TavernExplorer dentro Owlbear Rodeo per usare l'inventario comune");
+      if (ids.includes(STASH_ID) && !stashEditable) throw new Error("Non puoi modificare l'inventario comune");
+      await libraryRef.current.change(ids, (entries) => { apply(entries.map((entry) => entry.sheet as Holder)); return entries; });
+    } catch (error) { const message = error instanceof Error ? error.message : "Inventario non salvato"; if (OBR.isAvailable) void OBR.notification.show(message, "ERROR"); else setSyncNotice(message); return false; }
+    if (card) await shareInventory(card, "everyone");
+    return true;
   }
+  // Il GM parla a suo nome, un giocatore con il personaggio scelto in chat.
+  const shareInventory = (card: RollCard, target: Visibility) => runAction(() => publish(makeMessage({ kind: "share", author: player.role === "GM" ? player.name : speaker?.name ?? player.name, characterId: player.role === "GM" ? undefined : speaker?.id, title: card.name, body: [card.subtitle, ...card.stats?.map((stat) => `${stat.label}: ${stat.value}`) ?? []].filter(Boolean).join(" · "), card, visibility: target })));
+  const inventoryTargets = [...stashEditable ? [{ id: STASH_ID, name: stash.name }] : [], ...library.offline ? [] : speakers.map(({ id, name }) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, "it"))];
+  const holderName = (id: string) => inventoryTargets.find((target) => target.id === id)?.name ?? "";
+  const inventoryMoves: InventoryMoves = {
+    targets: inventoryTargets,
+    onMoveItem: (fromId, item, count, toId) => { const id = crypto.randomUUID(); void changeInventories([fromId, toId], ([from, to]) => moveItem(from, to, item.id, count, id), { name: item.name, subtitle: "Oggetto spostato", rolls: [], stats: [{ label: "Quantità", value: String(count) }, { label: "Da", value: holderName(fromId) }, { label: "A", value: holderName(toId) }] }); },
+    onMoveCoins: (fromId, amount, toId) => { void changeInventories([fromId, toId], ([from, to]) => moveCoins(from, to, amount), { name: "Monete spostate", rolls: [], stats: [{ label: "Monete", value: coinsText(amount) }, { label: "Da", value: holderName(fromId) }, { label: "A", value: holderName(toId) }] }); },
+  };
+  const addToStash = (item: InventoryEntry) => { void changeInventories([STASH_ID], ([holder]) => { holder.inventory.push(item); }, { name: item.name, subtitle: "Aggiunto all'inventario comune", rolls: [], stats: item.count == null ? [] : [{ label: "Quantità", value: String(item.count) }] }); };
 
   async function sendText() {
     const body = draft.trim();
@@ -633,7 +655,7 @@ export default function App({ phone, onPhoneExit }: { phone?: PhoneSession; onPh
       {library.offline && <Alert tone="danger">Server non raggiungibile: le schede sono in sola lettura.</Alert>}
       {library.conflict && <Alert tone="danger"><p>{library.conflict}</p><Button variant="outline" onClick={() => libraryRef.current?.clearConflict()}>OK</Button></Alert>}
       {!OBR.isAvailable && !phone && !import.meta.env.DEV && tab === "sheet" && <Alert tone="danger">Le schede sono salvate nel cloud della stanza: apri TavernExplorer dentro Owlbear Rodeo.</Alert>}
-      {tab === "sheet" && (active ? <SheetView sheet={active} editable={activeEditable} section={section} onRollValue={(name, formula, extras, mode) => executeRoll(name, lucky(active, formula), combineModes(mode), extras)} sheetTab={sheetTab} setSheetTab={setSheetTab} rollMode={rollMode} setRollMode={setRollMode} visibility={visibility} setVisibility={setVisibility} onRoll={(title, formula, attack, mode) => performRoll(title, lucky(active, formula), attack, mode)} onInitiative={(title, formula, mode) => void rollInitiative(active, title, formula, mode)} onShare={shareEntry} onUpdate={updateActive} onRest={(summary) => { void runAction(() => publish(makeMessage({ kind: "share", author: active.name, characterId: active.id, title: "Riposo", body: summary, visibility }))); }} onResourceUsed={(title, body) => { void runAction(() => publish(makeMessage({ kind: "share", author: active.name, characterId: active.id, title, body, visibility }))); }} onNotice={(title, alert) => { void runAction(() => publish(makeMessage({ kind: "share", author: active.name, characterId: active.id, title, body: alert, card: { name: title, rolls: [], alert }, visibility: "everyone" }))); }}/> : library.loading ? <Skeleton rows={6}/> : <Empty onImport={() => fileRef.current?.click()}/>)}
+      {tab === "sheet" && (active ? <SheetView sheet={active} inventoryMoves={inventoryMoves} editable={activeEditable} section={section} onRollValue={(name, formula, extras, mode) => executeRoll(name, lucky(active, formula), combineModes(mode), extras)} sheetTab={sheetTab} setSheetTab={setSheetTab} rollMode={rollMode} setRollMode={setRollMode} visibility={visibility} setVisibility={setVisibility} onRoll={(title, formula, attack, mode) => performRoll(title, lucky(active, formula), attack, mode)} onInitiative={(title, formula, mode) => void rollInitiative(active, title, formula, mode)} onShare={shareEntry} onUpdate={updateActive} onRest={(summary) => { void runAction(() => publish(makeMessage({ kind: "share", author: active.name, characterId: active.id, title: "Riposo", body: summary, visibility }))); }} onResourceUsed={(title, body) => { void runAction(() => publish(makeMessage({ kind: "share", author: active.name, characterId: active.id, title, body, visibility }))); }} onNotice={(title, alert) => { void runAction(() => publish(makeMessage({ kind: "share", author: active.name, characterId: active.id, title, body: alert, card: { name: title, rolls: [], alert }, visibility: "everyone" }))); }}/> : library.loading ? <Skeleton rows={6}/> : <Empty onImport={() => fileRef.current?.click()}/>)}
       {tab === "turns" && turnsLoading && <Skeleton rows={5}/>}
       {tab === "turns" && !turnsLoading && <div className="stack">{player.role === "GM" && <div className="library-actions"><PartyXp characters={characters} onGive={(ids, each) => ids.forEach((id) => updateSheet(id, (next) => { next.identity.experience = String(parseXp(next.identity.experience) + each); return next; }))}/></div>}<TurnOrder state={turns} showStats={player.role === "GM"} showMonsterEffects={player.role === "GM"} canSeeMonster={(id) => library.entries.some((entry) => entry.kind === "npc" && entry.sheet.id === id && canViewCloudSheet(entry, player))} pcStats={pcStats} onPcHp={(id, value) => updateSheet(id, (next) => { next.combat = setHitPointTotal(next.combat, value, effectiveSheet(next).combat.hp.max); return next; })} onOpenForPlayers={OBR.isAvailable && player.role === "GM" ? () => { void runAction(async () => { await openPanelForPlayers("turns"); await OBR.notification.show("Turn order aperto ai giocatori", "SUCCESS"); }); } : undefined} images={Object.fromEntries(turns.entries.flatMap((entry) => { const image = (entry.tokenId && tokenImages[entry.tokenId]) || characters.find((sheet) => sheet.id === entry.characterId)?.avatar || visibleMonsters.find((monster) => monster.id === entry.characterId)?.image; return image ? [[entry.id, image]] : []; }))} canManage={player.role === "GM" || permissions.playersManageTurns} onChange={(next) => void changeTurns(next)} onNext={() => void nextTurn()} pcEffects={Object.fromEntries(characters.map((sheet) => [sheet.id, sheet.effects ?? []]))} onPcEffects={(id, update) => updateSheet(id, (next) => { next.effects = update(next.effects ?? []); return next; })} onMonsterEffects={(next) => void changeTurns(next, true)} canEditSheet={(id) => library.entries.some((entry) => entry.sheet.id === id && canEditCloudSheet(entry, player))} onShareEffect={(entry, item, card) => { if (characters.some((sheet) => sheet.id === entry.characterId)) void runAction(() => publish(makeMessage({ kind: "share", author: entry.name, characterId: entry.characterId, title: item.name, body: item.description || "Nessuna descrizione", card, visibility }))); else void shareEntry(item, card, { author: entry.name, visibility }); }} onPrevious={() => void changeTurns(stepTurn(turns, -1))} onFocusToken={OBR.isAvailable ? (tokenId) => { void runAction(() => highlightToken(tokenId)); } : undefined} active={active} onAttach={phone ? undefined : async () => { if (!active || (player.role !== "GM" && !permissions.playersManageTurns)) return; try { const bonus = effectiveSheet(active).combat.initiative; await addSelectedTokenToTurns(active.id, active.name, roll(`1d20${signed(bonus)}`, "normal").total, bonus); } catch (error) { if (OBR.isAvailable) await OBR.notification.show(error instanceof Error ? error.message : "Token non collegato", "ERROR"); } }}/>{player.role === "GM" && !floatingView && !phone && (assignableSheets.length > 0 || monsters.length > 0) && <AssignmentPanel sheets={assignableSheets} monsters={monsters} members={partyMembers}/>}</div>}
       {tab === "messages" && <Messages messages={visibleMessages} speakers={speakers} speakAs={speaker?.id ?? ""} setSpeakAs={setSpeakAs} playerName={player.name} draft={draft} setDraft={setDraft} visibility={visibility} setVisibility={setVisibility} onSend={sendText}/>}
@@ -647,7 +669,9 @@ export default function App({ phone, onPhoneExit }: { phone?: PhoneSession; onPh
         if (library.entries.some((entry) => entry.kind === "npc" && entry.sheet.id === id)) await libraryRef.current?.remove(id);
         const next = storage.monsters.get().filter((item) => item.id !== id); storeMonsters(next); setSelectedMonsterId(null); syncMonsters((room, token) => deleteCloudMonster(room, token, id));
       })} onRoll={performRoll} onShare={shareEntry} onShareContent={(title, body, target) => { void publish(makeMessage({ kind: "share", author: player.name, title, body, visibility: target })).catch((error) => { if (OBR.isAvailable) void OBR.notification.show(error instanceof Error ? error.message : "Condivisione fallita", "ERROR"); }); }} onAddTurn={(monster) => void addMonsterToTurns(monster)} aclOf={(id) => library.entries.find((entry) => entry.kind === "npc" && entry.sheet.id === id)?.acl ?? { view: [], edit: [] }} aclCandidates={aclCandidates(library.entries, partyMembers)} onAclChange={setMonsterAcl}/>}
-      {tab === "shared" && <SharedInventory editable={player.role === "GM" || permissions.playersEditInventory} items={sharedInventory} characters={characters} onChange={saveSharedInventory}/>}
+      {tab === "shared" && (stash ? <>{!stashEditable && !library.offline && <Alert>Il GM ha impostato questo inventario in sola lettura.</Alert>}<InventoryPanel shared sheet={{ ...createBlankSheet(stash.name), ...stash }} moves={inventoryMoves} editable={stashEditable} onAdd={addToStash}
+        onUpdate={(update) => changeInventories([STASH_ID], ([holder]) => { const { inventory, currency } = update({ ...createBlankSheet(holder.name), ...holder }); Object.assign(holder, { inventory, currency }); })}
+        onShare={(entry, card) => void shareInventory(card ?? { name: entry.name, rolls: [], note: entry.description }, visibility)} onCreateAction={() => undefined} onOpenResource={() => undefined}/></> : library.loading ? <Skeleton rows={4}/> : <Alert tone="danger">Inventario comune non disponibile: apri TavernExplorer dentro Owlbear Rodeo.</Alert>)}
       {tab === "settings" && <div className="stack"><ThemePicker/>{player.role === "GM" && OBR.isAvailable && <Card><h2>Accesso senza Owlbear</h2><p>Da telefono o da PC si entra nell'app con la password dei giocatori o con quella del GM. Questa è la stanza a cui dà accesso.</p><Input readOnly aria-label="ID stanza" value={OBR.room.id}/><GmChatLink room={OBR.room.id} linked={!!gmToken} onLink={(token) => { storage.gmToken.set(token); setGmToken(token); }}/></Card>}
       {player.role === "GM" && <Permissions value={permissions} onChange={async (next) => { await runAction(async () => { await (phone ? putRoomState(phone.room, "permissions", next) : setPermissions(next)); setPermissionState(next); }); }}/>}</div>}
     </main>
@@ -693,7 +717,7 @@ function ResizeHandle({ panel }: { panel?: AppTab }) {
   return <div className="resize-handle" title="Trascina per ridimensionare" aria-label="Ridimensiona finestra" onPointerDown={(event) => { drag.current = { x: event.screenX, y: event.screenY, width: window.innerWidth, height: window.innerHeight, scale: screenScale() }; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={(event) => { const next = size(event); if (!next) return; cancelAnimationFrame(frame.current); frame.current = requestAnimationFrame(() => apply(next)); }} onPointerUp={(event) => { const next = size(event); if (!next) return; event.currentTarget.releasePointerCapture(event.pointerId); drag.current = null; cancelAnimationFrame(frame.current); apply(next, true); }}/>;
 }
 
-function SheetView({ sheet, editable, section, onRollValue, sheetTab, setSheetTab, rollMode, setRollMode, visibility, setVisibility, onRoll, onInitiative, onShare, onUpdate, onRest, onResourceUsed, onNotice }: { sheet: CharacterSheet; editable: boolean; section?: TokenSheetSection; sheetTab: SheetTab; setSheetTab: (tab: SheetTab) => void; rollMode: RollMode; setRollMode: (mode: RollMode) => void; visibility: Visibility; setVisibility: (value: Visibility) => void; onRoll: (title: string, formula: string, attack?: AttackRoll, mode?: RollMode | RollMode[]) => void; onInitiative: InitiativeHandler; onShare: (entry: ActionEntry | SpellEntry, card?: RollCard) => void; onUpdate: (update: (sheet: CharacterSheet) => CharacterSheet) => void; onRest: (summary: string) => void; onResourceUsed: (title: string, body: string) => void; onNotice: (title: string, alert: string) => void; onRollValue: (name: string, formula: string, extras?: AttackRoll, mode?: RollMode[]) => Promise<RollResult | null> }) {
+function SheetView({ sheet, inventoryMoves, editable, section, onRollValue, sheetTab, setSheetTab, rollMode, setRollMode, visibility, setVisibility, onRoll, onInitiative, onShare, onUpdate, onRest, onResourceUsed, onNotice }: { sheet: CharacterSheet; inventoryMoves: InventoryMoves; editable: boolean; section?: TokenSheetSection; sheetTab: SheetTab; setSheetTab: (tab: SheetTab) => void; rollMode: RollMode; setRollMode: (mode: RollMode) => void; visibility: Visibility; setVisibility: (value: Visibility) => void; onRoll: (title: string, formula: string, attack?: AttackRoll, mode?: RollMode | RollMode[]) => void; onInitiative: InitiativeHandler; onShare: (entry: ActionEntry | SpellEntry, card?: RollCard) => void; onUpdate: (update: (sheet: CharacterSheet) => CharacterSheet) => void; onRest: (summary: string) => void; onResourceUsed: (title: string, body: string) => void; onNotice: (title: string, alert: string) => void; onRollValue: (name: string, formula: string, extras?: AttackRoll, mode?: RollMode[]) => Promise<RollResult | null> }) {
   const ruleset = getRuleset(sheet.ruleset.id);
   const view = effectiveSheet(sheet);
   const [editingAction, setEditingAction] = useState<ActionEntry | "new" | null>(null);
@@ -731,7 +755,7 @@ function SheetView({ sheet, editable, section, onRollValue, sheetTab, setSheetTa
     {sheetTab === "main" && !section && <div className="stack"><MainSheet sheet={view} base={sheet} onRoll={onRoll} onInitiative={onInitiative} onRollValue={onRollValue} onUpdate={onUpdate} editable={editable} onNotice={onNotice}/><div className="sheet-columns"><ResourcePanel sheet={sheet} onUpdate={onUpdate} onRest={onRest} onUse={onResourceUsed}/><ProficiencyPanel sheet={view} onUpdate={onUpdate} onRoll={onRoll} onShare={onShare} editable={editable}/><DefensesPanel sheet={sheet} onUpdate={onUpdate} onShare={onShare} editable={editable}/></div></div>}
     {sheetTab === "actions" && <div className="stack">{editable && !section && <div className="library-actions">{!reordering && <Button onClick={() => setEditingAction("new")}>+ Nuova azione</Button>}{sheet.actions.length > 1 && <Button variant={reordering ? "default" : "outline"} onClick={() => setReordering(!reordering)}>{reordering ? "Fine" : "Modifica ordine"}</Button>}</div>}{editable && reordering ? <ol className="order-list">{sheet.actions.map((entry, index) => <li key={entry.id}><span>{entry.name}</span><Button variant="outline" aria-label={`Sposta su ${entry.name}`} disabled={index === 0} onClick={() => moveAction(index, -1)}>↑</Button><Button variant="outline" aria-label={`Sposta giù ${entry.name}`} disabled={index === sheet.actions.length - 1} onClick={() => moveAction(index, 1)}>↓</Button></li>)}</ol> : <EntryList entries={sheet.actions} sheet={view} onRoll={onRoll} onShare={onShare} onEdit={editable ? setEditingAction : undefined} onSpendResource={editable ? (id) => onUpdate((next) => spendCounter(next, id)) : undefined} attackModifier={modifierTotal(sheet, "attack")} damageModifier={modifierTotal(sheet, "damage")} valuesTitle={sourcesNote(sheet, [["attack", "Tiri per colpire"], ["damage", "Danni"]])}/>}</div>}
     {sheetTab === "spells" && <Spells compact={!!section} sheet={view} base={sheet} editable={editable} onNotice={onNotice} onRoll={onRoll} onShare={onShare} onUpdate={onUpdate} onConcentrate={editable ? (spell) => onUpdate((next) => { next.effects = startConcentration(next.effects ?? [], spell.name); return next; }) : undefined} attackModifier={modifierTotal(sheet, "spellAttack")} damageModifier={modifierTotal(sheet, "damage")}/>}
-    {sheetTab === "inventory" && <InventoryPanel sheet={view} onUpdate={onUpdate} onShare={onShare} onCreateAction={setEditingAction} onOpenResource={setEditingResource} editable={editable}/>}
+    {sheetTab === "inventory" && <InventoryPanel sheet={view} onUpdate={onUpdate} onShare={onShare} onCreateAction={setEditingAction} onOpenResource={setEditingResource} moves={inventoryMoves} editable={editable}/>}
     {sheetTab === "traits" && <div className="stack">{editable && !!sheet.levelUpNotes?.length && <LevelUpNotes notes={sheet.levelUpNotes} onClose={() => onUpdate((next) => { delete next.levelUpNotes; return next; })}/>}{editable && <div className="library-actions">{!reorderingTraits && <Button onClick={() => setEditingTrait("new")}>+ Nuovo tratto</Button>}{sheet.traits.length > 1 && <Button variant={reorderingTraits ? "default" : "outline"} onClick={() => setReorderingTraits(!reorderingTraits)}>{reorderingTraits ? "Fine" : "Modifica ordine"}</Button>}</div>}{editable && reorderingTraits ? <ol className="order-list">{sheet.traits.map((entry, index) => <li key={entry.id}><span>{entry.name}</span><Button variant="outline" aria-label={`Sposta su ${entry.name}`} disabled={index === 0} onClick={() => moveTrait(index, -1)}>↑</Button><Button variant="outline" aria-label={`Sposta giù ${entry.name}`} disabled={index === sheet.traits.length - 1} onClick={() => moveTrait(index, 1)}>↓</Button></li>)}</ol> : <EntryList entries={sheet.traits} onRoll={onRoll} onShare={onShare} onCreateAction={editable ? (entry) => setEditingAction({ id: crypto.randomUUID(), name: entry.name, description: entry.description }) : undefined} onOpenResource={editable ? (entry, counter) => setEditingResource(counter ?? counterFromTrait(entry)) : undefined} resourceOf={(entry) => counterForTrait(sheet, entry)} onEdit={editable ? (entry) => setEditingTrait(sheet.traits.find((trait) => trait.id === entry.id) ?? null) : undefined}/>}</div>}
     {sheetTab === "bio" && <section className="paper"><h2>Biografia</h2><p className="prose">{readableBiography(sheet.biography) || "Nessuna biografia."}</p></section>}
     {sheetTab === "options" && editable && <div className="stack">{importNotes}<CharacterEditor sheet={sheet} onUpdate={onUpdate} classesManaged={!!sheet.options?.autoLevel && !!sheet.classes?.length}/><SheetOptionsPanel sheet={sheet} onUpdate={onUpdate}/><EffectsEditor sheet={sheet} onUpdate={onUpdate} onShare={onShare}/></div>}
@@ -1036,16 +1060,9 @@ function MonsterImportDialog({ monsters, onImport, onClose }: { monsters: Monste
 }
 
 
-function SharedInventory({ items, characters, editable, onChange }: { items: SharedInventoryItem[]; characters: CharacterSheet[]; editable: boolean; onChange: (items: SharedInventoryItem[]) => Promise<void> }) {
-  const [name, setName] = useState(""); const [quantity, setQuantity] = useState(1); const [description, setDescription] = useState("");
-  const update = (id: string, change: Partial<SharedInventoryItem>) => onChange(items.map((item) => item.id === id ? { ...item, ...change, updatedAt: Date.now() } : item));
-  if (!editable) return <div className="stack"><Alert>Il GM ha impostato questo inventario in sola lettura.</Alert><Card>{items.map((item) => <article className="shared-row" key={item.id}><span><strong>{item.name}</strong><small>{item.description}</small></span><strong>× {item.quantity}</strong></article>)}{items.length === 0 && <p>Nessun oggetto condiviso.</p>}</Card></div>;
-  return <div className="stack"><Card><h2>Inventario comune</h2><p>Sincronizzato nella stanza Owlbear. In anteprima resta salvato nel browser.</p></Card><form className="inventory-form" onSubmit={(event) => { event.preventDefault(); if (!name.trim()) return; void onChange([...items, { id: crypto.randomUUID(), name: name.trim(), quantity: Math.max(0, quantity), description: description.trim(), updatedAt: Date.now() }]); setName(""); setQuantity(1); setDescription(""); }}><Input value={name} onChange={(event) => setName(event.target.value)} placeholder="Oggetto"/><Input type="number" min="0" value={quantity} onChange={(event) => setQuantity(Number(event.target.value))}/><Input value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Note"/><Button>Aggiungi</Button></form><Card>{items.map((item) => <article className="shared-row" key={item.id}><span><strong>{item.name}</strong><small>{item.description}</small><Select value={item.assignedTo ?? ""} onChange={(event) => void update(item.id, { assignedTo: event.target.value || undefined })}><option value="">Gruppo</option>{characters.map((character) => <option key={character.id} value={character.id}>{character.name}</option>)}</Select></span><div><Button variant="outline" onClick={() => void update(item.id, { quantity: Math.max(0, item.quantity - 1) })}>−</Button><strong>{item.quantity}</strong><Button variant="outline" onClick={() => void update(item.id, { quantity: item.quantity + 1 })}>+</Button></div><Button variant="destructive" onClick={() => void onChange(items.filter((entry) => entry.id !== item.id))}>×</Button></article>)}{items.length === 0 && <p>Nessun oggetto condiviso.</p>}</Card></div>;
-}
-
 function Permissions({ value, onChange }: { value: PermissionSettings; onChange: (value: PermissionSettings) => Promise<void> }) {
   const options: Array<{ key: keyof PermissionSettings; title: string; description: string }> = [
-    { key: "playersEditInventory", title: "Modificare inventario comune", description: "Aggiungere, assegnare, cambiare quantità ed eliminare oggetti." },
+    { key: "playersEditInventory", title: "Modificare inventario comune", description: "Aggiungere, spostare, modificare ed eliminare oggetti e monete." },
     { key: "playersManageTurns", title: "Gestire ordine dei turni", description: "Cambiare iniziativa, avanzare e rimuovere partecipanti." },
   ];
   return <div className="stack"><Card><h2>Autorizzazioni stanza</h2><p>Queste impostazioni sono condivise tramite i metadata Owlbear e possono essere cambiate solo dal GM.</p></Card><Card>{options.map((option) => <label className="permission-row" key={option.key}><span><strong>{option.title}</strong><small>{option.description}</small></span><input type="checkbox" checked={value[option.key]} onChange={(event) => void onChange({ ...value, [option.key]: event.target.checked })}/></label>)}</Card></div>;

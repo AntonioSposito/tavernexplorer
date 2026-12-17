@@ -3,7 +3,7 @@
 /* Su schermo stretto contatore, recupero e icone vanno a capo invece di schiacciare il nome. */
 .resource-row{display:flex;flex-wrap:wrap;align-items:center}
 .resource-row>.resource-name{flex:1 1 8rem;min-width:0}
-.resource-row>.entry-icons{margin-left:auto}
+.resource-row>.entry-icons{display:flex;gap:.25rem;margin-left:auto}
 .resource-row>small{color:hsl(var(--muted-foreground));font-size:.72rem}
 .effect-row{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem}
 /* La spunta a sinistra del nome: altre regole (es. .editor-grid label) mettono le label in colonna. */

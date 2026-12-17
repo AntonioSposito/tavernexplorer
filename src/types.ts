@@ -452,7 +452,7 @@ export interface JournalFolder { schemaVersion: 1; id: string; name: string; par
 
 // Scheda condivisa nella room: visibile a tutti, scrivibile da owner, GM e delegati.
 // Copia di una scheda salvata nel cloud per una stanza.
-// Libreria cloud: "pc" = personaggi del party, "npc" = statblock dal bestiario, "note"/"folder" = Journal.
+// Libreria cloud: "pc" = personaggi del party, "npc" = statblock dal bestiario, "note"/"folder" = Journal, "stash" = inventario comune (uno per stanza).
 export type CloudSheet = {
   rev: number;
   updatedAt: number;
@@ -461,9 +461,12 @@ export type CloudSheet = {
   // Solo nella cache del browser: modifica non ancora salvata sul server.
   pending?: boolean;
   acl: { view: string[]; edit: string[] };
-} & ({ kind: "pc"; sheet: CharacterSheet } | { kind: "npc"; sheet: MonsterSheet } | { kind: "note"; sheet: JournalNote } | { kind: "folder"; sheet: JournalFolder });
+} & ({ kind: "pc"; sheet: CharacterSheet } | { kind: "npc"; sheet: MonsterSheet } | { kind: "note"; sheet: JournalNote } | { kind: "folder"; sheet: JournalFolder } | { kind: "stash"; sheet: SharedStash });
 
-export interface SharedInventoryItem {
+export interface SharedStash { schemaVersion: 1; id: string; name: string; inventory: InventoryEntry[]; currency: Record<string, number> }
+
+// Formato dei TavernPack e del vecchio inventario comune nei metadata della stanza, che aveva solo i primi campi.
+export interface SharedInventoryItem extends Partial<InventoryEntry> {
   id: string;
   name: string;
   quantity: number;
@@ -484,6 +487,7 @@ export interface TavernPack {
     // Avventure, tolte: i pacchetti le hanno ancora (vuote) per le versioni precedenti, che le richiedono.
     campaigns: unknown[];
     sharedInventory: SharedInventoryItem[];
+    sharedCurrency?: Record<string, number>;
     session?: { messages: ChatMessage[]; turnState: TurnState };
   };
 }

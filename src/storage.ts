@@ -1,5 +1,5 @@
-import { STORAGE_PHONE_SESSION, STORAGE_PHONE_TABS_ON_TOP, STORAGE_CHARACTERS, STORAGE_CLOSED_MONSTER_SECTIONS, STORAGE_CLOSED_SPELL_LEVELS, STORAGE_CLOUD_CACHE, STORAGE_EQUIPPED_FIRST, STORAGE_GM_TOKEN, STORAGE_LAST_SHEET, STORAGE_LIBRARY_SORT, STORAGE_MESSAGES, STORAGE_MESSAGES_SEEN, STORAGE_MONSTERS, STORAGE_SHARED_INVENTORY, STORAGE_THEME, STORAGE_TOKEN_IMAGES } from "./constants";
-import type { CharacterSheet, ChatMessage, CloudSheet, MonsterSheet, SharedInventoryItem } from "./types";
+import { STORAGE_PHONE_SESSION, STORAGE_PHONE_TABS_ON_TOP, STORAGE_CHARACTERS, STORAGE_CLOSED_MONSTER_SECTIONS, STORAGE_CLOSED_SPELL_LEVELS, STORAGE_CLOUD_CACHE, STORAGE_EQUIPPED_FIRST, STORAGE_GM_TOKEN, STORAGE_LAST_SHEET, STORAGE_LIBRARY_SORT, STORAGE_MESSAGES, STORAGE_MESSAGES_SEEN, STORAGE_MONSTERS, STORAGE_THEME, STORAGE_TOKEN_IMAGES } from "./constants";
+import type { CharacterSheet, ChatMessage, CloudSheet, MonsterSheet } from "./types";
 
 function read<T>(key: string, fallback: T): T {
   try {
@@ -45,10 +45,6 @@ export const storage = {
   monsters: {
     get: () => read<MonsterSheet[]>(STORAGE_MONSTERS, []),
     set: (value: MonsterSheet[]) => write(STORAGE_MONSTERS, value),
-  },
-  sharedInventory: {
-    get: () => read<SharedInventoryItem[]>(STORAGE_SHARED_INVENTORY, []),
-    set: (value: SharedInventoryItem[]) => write(STORAGE_SHARED_INVENTORY, value),
   },
   // Solo cache di lettura della libreria cloud, una per stanza: la fonte di verità resta il server.
   cloudCache: {

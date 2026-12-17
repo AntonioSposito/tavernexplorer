@@ -74,3 +74,20 @@ it("al limite di 500 voci le schede cancellate da più di 30 giorni fanno posto,
   expect((await put(0, entry())).status).toBe(200);
   expect(store.get("te:room:r1:sheets")!.size).toBe(1);
 });
+
+it("scrive più voci insieme, tutte o nessuna", async () => {
+  const stash = (inventory: unknown = []) => entry({ kind: "stash", sheet: { schemaVersion: 1, id: "shared-inventory", name: "Inventario comune", inventory, currency: {} } });
+  const putAll = (...changes: unknown[]) => call(PUT, "PUT", { room: "r1", changes });
+  await put(0, entry());
+  const saved = await putAll({ rev: 1, entry: entry({ updatedBy: "Ada" }) }, { rev: 0, entry: stash() });
+  expect(saved.status).toBe(200);
+  expect((await saved.json()).entries.map((item: { rev: number }) => item.rev)).toEqual([2, 1]);
+  const stale = await putAll({ rev: 2, entry: entry({ updatedBy: "Luca" }) }, { rev: 0, entry: stash() });
+  expect(stale.status).toBe(409);
+  expect((await stale.json()).entries).toMatchObject([{ rev: 2, updatedBy: "Ada" }, { rev: 1 }]);
+  const { sheets } = await (await GET(new Request("http://test/api/sheets?room=r1"))).json();
+  expect(sheets).toMatchObject([{ rev: 2, updatedBy: "Ada" }, { rev: 1 }]);
+  expect((await putAll()).status).toBe(400);
+  expect((await putAll({ rev: 2, entry: entry() }, { rev: 2, entry: entry() })).status).toBe(400);
+  expect((await putAll({ rev: 1, entry: stash([{ id: 3 }]) })).status).toBe(400);
+});

@@ -17,6 +17,7 @@
         "monsters": { "type": "array", "items": { "$ref": "#/$defs/entity" } },
         "campaigns": { "type": "array", "description": "Avventure, non più usate: sempre vuoto. Resta per le versioni precedenti, che lo richiedono." },
         "sharedInventory": { "type": "array", "items": { "$ref": "#/$defs/entity" } },
+        "sharedCurrency": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0 } },
         "notes": { "type": "array", "items": { "$ref": "#/$defs/entity" } },
         "noteOrganization": { "type": "object", "required": ["folders", "placements"], "properties": { "folders": { "type": "array", "items": { "type": "object", "required": ["id", "name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" } } } }, "placements": { "type": "object", "additionalProperties": { "type": "string" } } } },
         "session": {

@@ -18,10 +18,11 @@ export const fakeRedisModule = {
     hset: async (key: string, fields: Record<string, unknown>) => { for (const [field, value] of Object.entries(fields)) hash(key).set(field, JSON.stringify(value)); return 1; },
     hgetall: async (key: string) => hash(key).size ? Object.fromEntries([...hash(key)].map(([field, value]) => [field, JSON.parse(value)])) : null,
     hget: async (key: string, field: string) => { const value = hash(key).get(field); return value ? JSON.parse(value) : null; },
-    eval: async (_script: string, [key]: string[], [field, rev, value]: [string, number, string]) => {
-      const current = hash(key).get(field);
-      if ((current ? JSON.parse(current).rev ?? 0 : 0) !== rev) return current ? JSON.parse(current) : null;
-      hash(key).set(field, value);
+    hmget: async (key: string, ...fields: string[]) => Object.fromEntries(fields.map((field) => { const value = hash(key).get(field); return [field, value ? JSON.parse(value) : null]; })),
+    eval: async (_script: string, [key]: string[], args: Array<string | number>) => {
+      const rows = Array.from({ length: args.length / 3 }, (_, index) => args.slice(index * 3, index * 3 + 3) as [string, number, string]);
+      if (rows.some(([field, rev]) => (JSON.parse(hash(key).get(field) ?? "{}").rev ?? 0) !== rev)) return "conflict";
+      for (const [field, , value] of rows) hash(key).set(field, value);
       return "ok";
     },
   }) },

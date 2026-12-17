@@ -20,8 +20,8 @@ Rispondi a queste domande. Se la risposta non si ricava dalla richiesta o dal co
 
 | Dato | Posto |
 |---|---|
-| Schede, NPC, note | Redis, con `/api/sheets` e `createCloudLibrary` |
-| Turni, inventario comune, permessi | Metadata della stanza Owlbear; copia su Redis (`/api/room-state`) per il telefono |
+| Schede, NPC, note, inventario comune | Redis, con `/api/sheets` e `createCloudLibrary` |
+| Turni, permessi | Metadata della stanza Owlbear; copia su Redis (`/api/room-state`) per il telefono |
 | Bestiario | Browser del GM, con copia su Redis |
 | Messaggi | Broadcast Owlbear e `/api/messages` |
 | Collegamento token-scheda | Metadata del token |
