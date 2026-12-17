@@ -1,5 +1,5 @@
 import OBR, { buildPath, buildShape, buildText, Command, type BoundingBox, type Item } from "@owlbear-rodeo/sdk";
-import { TOKEN_AURA_META_KEY, TOKEN_BLOOD_META_KEY, TOKEN_STATS_META_KEY, TOKEN_STATUS_META_KEY } from "./constants";
+import { STORAGE_CLOUD_CACHE, TOKEN_AURA_META_KEY, TOKEN_BLOOD_META_KEY, TOKEN_STATS_META_KEY, TOKEN_STATUS_META_KEY } from "./constants";
 import { effectEmoji, exhaustionLevel } from "./conditions";
 import { armorClass, effectiveSheet, effectsTotal, isEffectOn } from "./effects";
 import { canViewCloudSheet } from "./cloudSheets";
@@ -209,6 +209,12 @@ async function loadRoomSheets(): Promise<void> {
   if (response.ok) roomSheets = ((await response.json()) as { sheets: CloudSheet[] }).sheets.filter((entry) => !entry.deletedAt);
 }
 
+// L'app scrive subito in cache le schede modificate, prima di salvarle: i token di questo browser non aspettano il server.
+function mergeCachedSheets(): void {
+  const cached = new Map(storage.cloudCache.get(OBR.room.id).map((entry) => [entry.sheet.id, entry]));
+  roomSheets = roomSheets.map((entry) => { const local = cached.get(entry.sheet.id); return local && local.rev >= entry.rev ? local : entry; });
+}
+
 type BoundsOf = (tokenId: string) => ReturnType<typeof OBR.scene.items.getItemBounds>;
 // getItemBounds su più token dà un solo rettangolo, quindi serve una lettura per token: almeno una sola per giro, per CA/PF e icone.
 function cachedBounds(): BoundsOf {
@@ -312,8 +318,8 @@ export function setupTokenStatus(): void {
     })();
   };
   OBR.room.onMetadataChange(schedule);
-  // Le schede arrivano dalla cache cloud scritta dall'app: ogni aggiornamento è un evento storage.
-  window.addEventListener("storage", schedule);
+  // L'app aggiorna la cache delle schede e il bestiario: ogni aggiornamento è un evento storage.
+  window.addEventListener("storage", (event) => { if (event.key?.startsWith(STORAGE_CLOUD_CACHE)) mergeCachedSheets(); schedule(); });
   OBR.scene.items.onChange(schedule);
   OBR.scene.onReadyChange(schedule);
   // Ogni salvataggio di una scheda avvisa tutti: si rileggono PF e CA.

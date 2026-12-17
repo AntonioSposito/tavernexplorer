@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it, vi } from "vitest";
-import { STORAGE_MONSTERS, TOKEN_AURA_META_KEY, TOKEN_BLOOD_META_KEY, TOKEN_META_KEY, TOKEN_STATS_META_KEY, TOKEN_STATUS_META_KEY } from "./constants";
+import { STORAGE_CLOUD_CACHE, STORAGE_MONSTERS, TOKEN_AURA_META_KEY, TOKEN_BLOOD_META_KEY, TOKEN_META_KEY, TOKEN_STATS_META_KEY, TOKEN_STATUS_META_KEY } from "./constants";
 import { importRoll20 } from "./importer";
 import type { CloudSheet, MonsterSheet, TurnEntry } from "./types";
 
@@ -173,6 +173,29 @@ it("disegna sul token del PG a 0 PF il teschio con i successi in verde e i falli
   const icons = () => scene.local.filter((item) => (item.metadata[TOKEN_STATUS_META_KEY] as { tokenId?: string } | undefined)?.tokenId === "t-ada");
   await vi.waitFor(() => expect(icons().map((item) => item.text?.plainText).filter(Boolean)).toEqual(["💀", "2", "1"]));
   expect(icons().filter((item) => item.type === "SHAPE").map((item) => (item as { fillColor?: string }).fillColor)).toEqual(["#334155", "#22c55e", "#ef4444"]);
+});
+
+it("i PF cambiati nell'app arrivano al token dalla cache, senza aspettare il server; una cache più vecchia non conta", async () => {
+  const { setupTokenStatus } = await import("./tokenStatus");
+  const sheet = pc();
+  const entry = (current: number, rev: number) => ({ kind: "pc", rev, sheet: { ...sheet, combat: { ...sheet.combat, hp: { current, max: 20, temp: 0 } } }, acl: { view: [], edit: [] } });
+  const request = vi.fn(async () => new Response(JSON.stringify({ sheets: [entry(8, 2)] })));
+  vi.stubGlobal("fetch", request);
+  scene.tokens = [{ id: "t-ada", layer: "CHARACTER", visible: true, position: { x: 50, y: 50 }, metadata: { [TOKEN_META_KEY]: { characterId: sheet.id } } }];
+  setupTokenStatus();
+  const texts = () => scene.local.filter((item) => item.metadata[TOKEN_STATS_META_KEY]).map((item) => item.text?.plainText);
+  const cache = (current: number, rev: number) => {
+    const key = `${STORAGE_CLOUD_CACHE}/r1`;
+    localStorage.setItem(key, JSON.stringify([entry(current, rev)]));
+    window.dispatchEvent(new StorageEvent("storage", { key }));
+  };
+  await vi.waitFor(() => expect(texts()).toContain("8/20"));
+  cache(13, 2);
+  await vi.waitFor(() => expect(texts()).toContain("13/20"));
+  cache(1, 1);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(texts()).toContain("13/20");
+  expect(request).toHaveBeenCalledTimes(1);
 });
 
 it("l'icona dell'Indebolimento ha il livello nel badge", async () => {

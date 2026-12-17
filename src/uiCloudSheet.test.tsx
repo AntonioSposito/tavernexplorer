@@ -20,6 +20,7 @@ vi.mock("./fivetoolsApi", () => ({ loadFeats: vi.fn(async () => [
   { id: "Shield|XPHB", name: "Shield", source: "XPHB", detail: "XPHB · Shield · 6 lb", item: { name: "Shield", weight: 6, modifiersText: "Item Type: Shield, AC +2", description: "Uno scudo." } },
 ] }));
 const viewer = vi.hoisted(() => ({ name: "GM", role: "GM" as "GM" | "PLAYER", tokens: [] as unknown[], turns: [] as unknown[] }));
+const saveTurns = vi.hoisted(() => vi.fn<(state: { entries: unknown[] }) => Promise<void>>(async () => undefined));
 const openPanel = vi.hoisted(() => vi.fn(async () => undefined));
 const raisePanel = vi.hoisted(() => vi.fn(async () => undefined));
 const raisedState = vi.hoisted(() => ({ value: null as unknown }));
@@ -30,6 +31,7 @@ vi.mock("./obr", () => ({
   DEFAULT_PERMISSIONS: { playersEditInventory: true, playersImportContent: false, playersManageTurns: false },
   getPlayerInfo: async () => ({ id: viewer.name, ...viewer }),
   getTurnState: async () => ({ round: 1, activeIndex: 0, entries: viewer.turns }),
+  setTurnState: saveTurns,
   getSharedInventory: async () => [], getPermissions: async () => ({ playersEditInventory: true, playersImportContent: false, playersManageTurns: false }),
   getPartyCharacters: async () => [], getPartyMembers: async () => [{ id: "marco", name: "Marco", role: "PLAYER" }], getTokenImages: async () => ({}),
   onTurnStateChange: unsubscribe, onBroadcastMessage: unsubscribe, onSharedInventoryChange: unsubscribe, onPermissionsChange: unsubscribe,
@@ -1958,4 +1960,27 @@ it("Porta davanti salva le modifiche in attesa, poi la finestra riaperta riprend
   raisedState.value = null;
   expect(select().value).toBe(bruno);
   expect(host.querySelector(".sheet-tabs .active")?.textContent).toBe("Zaino");
+});
+
+it("Turno successivo mostra subito turno e PF rigenerati; se Owlbear non salva tornano com'erano", async () => {
+  const sheet = importRoll20({ character: { name: "Ada" }, normalized: { identity: { character_name: "Ada" } } });
+  sheet.combat.hp = { current: 5, max: 20, temp: 0 };
+  sheet.effects = [{ id: "r", name: "Rigenerazione", active: true, modifiers: [{ id: "m", target: "regeneration", amount: 4 }] }];
+  await apiFetch("/api/sheets", { method: "PUT", body: JSON.stringify({ room: "r1", rev: 0, entry: { kind: "pc", sheet, acl: { view: [], edit: [] }, updatedBy: "GM" } }) });
+  viewer.turns = [{ id: "e1", name: "Goblin", initiative: 12 }, { id: "e2", name: "Ada", initiative: 8, characterId: sheet.id }];
+  let fail: (reason: Error) => void = () => undefined;
+  saveTurns.mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = reject; }));
+  await act(async () => root.render(<App/>));
+  await settle();
+  await act(async () => host.querySelector<HTMLButtonElement>('.app-tabs [aria-label="Turni"]')!.click());
+  const hp = () => host.querySelector<HTMLInputElement>('input[aria-label="PF di Ada"]')!.value;
+  expect(hp()).toBe("5");
+  await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Turno successivo"]')!.click());
+  // Owlbear non ha ancora risposto.
+  expect(hp()).toBe("9");
+  expect(host.querySelector(".turn-row.current")?.textContent).toContain("Ada");
+  await act(async () => fail(new Error("spazio finito")));
+  await settle();
+  expect(hp()).toBe("5");
+  expect(host.querySelector(".turn-row.current")?.textContent).toContain("Goblin");
 });

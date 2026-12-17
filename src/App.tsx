@@ -130,6 +130,8 @@ export default function App({ phone, onPhoneExit }: { phone?: PhoneSession; onPh
   // Avvisi dell'importer mostrati subito dopo l'import (restano anche nella tab Modifica).
   const [importNotes, setImportNotes] = useState<{ name: string; warnings: string[] } | null>(null);
   const [turns, setTurns] = useState<TurnState>({ round: 1, activeIndex: 0, entries: [] });
+  // Scritture dei turni in corso: nel frattempo gli avvisi di Owlbear sono più vecchi di ciò che si vede e si ignorano.
+  const turnWrites = useRef(0);
   // Solo dentro Owlbear: fino alla prima lettura dei metadati il turn order mostra lo skeleton.
   const [turnsLoading, setTurnsLoading] = useState(() => OBR.isAvailable && !phone);
   const [tokenImages, setTokenImages] = useState<Record<string, string>>({});
@@ -223,7 +225,7 @@ export default function App({ phone, onPhoneExit }: { phone?: PhoneSession; onPh
         setPendingTokenSheetId(linkedId);
         setTokenNotice(`La scheda collegata a “${token.name || "senza nome"}” non è disponibile su questo browser.`); setTab("library");
       }).catch(() => setTokenNotice("Impossibile leggere il token selezionato."));
-      const stopTurns = onTurnStateChange(setTurns);
+      const stopTurns = onTurnStateChange((state) => { if (!turnWrites.current) setTurns(state); });
       const stopMessages = onBroadcastMessage((message) => {
         void getPlayerInfo().then((recipient) => {
           if (!canViewMessage(message, recipient.id, recipient.role)) return;
@@ -536,19 +538,26 @@ export default function App({ phone, onPhoneExit }: { phone?: PhoneSession; onPh
   // effectsOnly: solo effetti di mostri e NPC e auree, che chi può modificare la scheda cambia anche senza permesso sui turni.
   async function changeTurns(next: TurnState, effectsOnly = false): Promise<boolean> {
     if (!effectsOnly && player.role !== "GM" && !permissions.playersManageTurns) return false;
-    // Sul telefono si aggiorna subito: la rete rallenterebbe i campi numerici dei PF.
-    try { if (phone) { setTurns(next); await putRoomState(phone.room, "turns", next); } else { await setTurnState(next); setTurns(next); } return true; }
+    // Si aggiorna subito: la rete rallenterebbe i turni e i campi numerici dei PF.
+    setTurns(next);
+    turnWrites.current++;
+    try { if (phone) await putRoomState(phone.room, "turns", next); else await setTurnState(next); return true; }
     catch (error) { const message = error instanceof Error ? error.message : "Turno non salvato"; if (OBR.isAvailable) await OBR.notification.show(message, "ERROR"); else setSyncNotice(message); return false; }
+    // Finite le scritture vale ciò che c'è in Owlbear: comprende le modifiche altrui ignorate e annulla quelle non salvate.
+    finally { if (!--turnWrites.current && OBR.isAvailable) void getTurnState().then((state) => { if (!turnWrites.current) setTurns(state); }); }
   }
   // Avanti di un turno: se tocca a un PG, sulla sua scheda si applica la Rigenerazione e scendono le durate degli effetti.
   async function nextTurn() {
     const next = stepTurn(turns, 1);
-    if (!await changeTurns(next)) return;
+    const saving = changeTurns(next);
     const id = next.entries[next.activeIndex]?.characterId;
     const regenerates = turns.entries[next.activeIndex]?.lastTurnRound !== next.round;
     const startTurn = (sheet: CharacterSheet) => { const healed = regenerates ? regenerateSheet(sheet) : sheet; return tickSheetEffects(healed, next.round) ?? healed; };
     const entry = library.entries.find((item) => item.kind === "pc" && item.sheet.id === id);
-    if (entry?.kind === "pc" && startTurn(entry.sheet) !== entry.sheet) updateSheet(entry.sheet.id, startTurn);
+    if (entry?.kind !== "pc" || startTurn(entry.sheet) === entry.sheet) return;
+    // Anche la scheda cambia subito; se il turno non si salva torna com'era.
+    updateSheet(entry.sheet.id, startTurn);
+    if (!await saving) updateSheet(entry.sheet.id, () => entry.sheet);
   }
 
   const visibleMessages = useMemo(() => messages.filter((message) => canViewMessage(message, player.id, player.role)), [messages, player.id, player.role]);
