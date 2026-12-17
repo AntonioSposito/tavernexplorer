@@ -133,7 +133,8 @@ viceversa, solo quando il GM ha la stanza aperta in Owlbear.
   trascinandole; per ogni nota sceglie chi può vederla e chi modificarla. Una
   nota nuova la vede solo il GM. I giocatori vedono solo le note concesse e le
   cartelle che le contengono. Eliminando una cartella il suo contenuto sale di
-  un livello. Ogni nota si può mostrare in chat.
+  un livello. Ogni nota si può mostrare in chat. Il GM vede su ogni nota
+  un'etichetta con chi può vederla (occhio) e chi modificarla (matita).
 - Libreria: le schede dei personaggi. Tutti possono creare un personaggio, vuoto o
   con la creazione guidata di livello 1 (PHB 2024); chi lo crea può modificarlo.
   Solo il GM importa schede (export Roll20 o TavernPack); reimportare lo stesso
@@ -310,7 +311,7 @@ La GitHub Action esegue build, lint e test su ogni push a `main` e sulle pull
 request; su un fork i workflow vanno prima abilitati nella tab Actions di GitHub. Il
 progetto Vercel collegato a GitHub pubblica automaticamente i push su `main`.
 
-## Limiti della versione 0.70.0
+## Limiti della versione 0.71.0
 
 - L'importatore richiede il blocco `normalized` di `roll20-sheet-export`.
 - Le formule ricavate dalle descrizioni vengono segnalate nelle note d'import.

@@ -1625,6 +1625,8 @@ it("Journal: il GM crea cartelle e note con i permessi, il giocatore vede solo c
   await click("Salva");
   await settle();
   expect(cloudEntries().filter((entry) => entry.kind === "note").map((entry) => [entry.sheet.name, entry.sheet.folderId ?? null, entry.acl.view])).toEqual([["Indizio", folder.sheet.id, ["Marco"]], ["Piano segreto", null, []]]);
+  const tags = () => [...host.querySelectorAll(".journal-note")].map((row) => [...row.querySelectorAll(".inventory-mods span")].map((tag) => tag.getAttribute("title") ?? tag.textContent));
+  expect(tags()).toEqual([["Può vedere: Marco"], ["Solo GM"]]);
 
   await act(async () => root.unmount());
   localStorage.clear(); viewer.name = "Marco"; viewer.role = "PLAYER";
@@ -1634,6 +1636,7 @@ it("Journal: il GM crea cartelle e note con i permessi, il giocatore vede solo c
   await click("Note");
   expect(host.querySelector(".journal-folder strong")?.textContent).toBe("Avventura");
   expect([...host.querySelectorAll(".journal-open")].map((item) => item.textContent)).toEqual(["Indizio"]);
+  expect(host.querySelector(".inventory-mods")).toBeNull();
   expect(host.textContent).not.toContain("Nuova nota");
   expect(host.querySelector('button[aria-label="Modifica Indizio"]')).toBeNull();
   await click("Indizio");
@@ -1679,10 +1682,11 @@ it("Journal: eliminando una cartella il suo contenuto sale di un livello", async
   const acl = { view: [], edit: [] };
   await put({ kind: "folder", sheet: { schemaVersion: 1, id: "outer", name: "Fuori" }, acl, updatedBy: "GM" });
   await put({ kind: "folder", sheet: { schemaVersion: 1, id: "inner", name: "Dentro", parentId: "outer" }, acl, updatedBy: "GM" });
-  await put({ kind: "note", sheet: { schemaVersion: 1, id: "n1", name: "Nota", body: "", folderId: "inner" }, acl, updatedBy: "GM" });
+  await put({ kind: "note", sheet: { schemaVersion: 1, id: "n1", name: "Nota", body: "", folderId: "inner" }, acl: { view: ["Marco", "Luca"], edit: ["*"] }, updatedBy: "GM" });
   await act(async () => root.render(<App/>));
   await settle();
   await click("Note");
+  expect([...host.querySelectorAll(".journal-note .inventory-mods span")].map((tag) => tag.getAttribute("title"))).toEqual(["Può vedere: Marco, Luca", "Può modificare: Tutti"]);
   vi.spyOn(window, "confirm").mockReturnValue(true);
   await click("Modifica Dentro");
   await click("Elimina");

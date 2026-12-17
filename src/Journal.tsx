@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { aclCandidates, canEditCloudSheet } from "./cloudSheets";
+import { useState, type ReactNode } from "react";
+import { aclCandidates, canEditCloudSheet, EVERYONE } from "./cloudSheets";
 import { FolderDialog, FolderPick, FolderTree, type FolderDraft } from "./FolderTree";
-import { ChatIcon, EditIcon, NoteIcon } from "./icons";
+import { ChatIcon, EditIcon, EyeIcon, NoteIcon } from "./icons";
 import { canMoveFolder, folderTargets, visibleFolders } from "./journalTree";
 import { AclPicker } from "./LibraryPanel";
 import type { CloudSheet } from "./types";
@@ -74,7 +74,7 @@ export function Journal({ loading = false, entries, members, player, onAdd, onUp
       onEditFolder={(folder) => setFolderDraft({ id: folder.id, name: folder.name, parentId: folder.parentId ?? "" })}
       addIn={{ label: "Nuova nota", title: "Nuova nota qui", onAdd: (folderId) => editNote(null, folderId) }}
       renderItem={(note) => { const entry = notes.find((item) => item.sheet.id === note.id)!; return <>
-        <span className="journal-icon"><NoteIcon/></span><button className="journal-open" onClick={() => setReadingId(note.id)}>{note.name}</button>
+        <span className="journal-icon"><NoteIcon/></span><span className="journal-title"><button className="journal-open" onClick={() => setReadingId(note.id)}>{note.name}</button>{isGm && <AccessTags acl={entry.acl}/>}</span>
         <span className="entry-icons">
           <button aria-label={`Mostra in chat ${note.name}`} title="Mostra in chat" onClick={() => onShare(note.name, note.body)}><ChatIcon/></button>
           {canEditCloudSheet(entry, player) && <button aria-label={`Modifica ${note.name}`} title="Modifica" onClick={() => editNote(entry)}><EditIcon/></button>}
@@ -112,3 +112,13 @@ export function Journal({ loading = false, entries, members, player, onAdd, onUp
   </div>;
 }
 
+// Etichette (come quelle degli oggetti nello zaino) con chi legge e chi modifica la nota. Solo per il GM: i giocatori non sanno con chi è condivisa.
+function AccessTags({ acl }: { acl: CloudSheet["acl"] }) {
+  const names = (list: string[]) => list.includes(EVERYONE) ? "Tutti" : list.join(", ");
+  const tag = (title: string, icon: ReactNode, list: string[]) => list.length > 0 && <span role="img" aria-label={`${title}: ${names(list)}`} title={`${title}: ${names(list)}`}>{icon} {names(list)}</span>;
+  return <small className="inventory-mods">
+    {tag("Può vedere", <EyeIcon/>, acl.view)}
+    {tag("Può modificare", <EditIcon/>, acl.edit)}
+    {!acl.view.length && !acl.edit.length && <span>Solo GM</span>}
+  </small>;
+}

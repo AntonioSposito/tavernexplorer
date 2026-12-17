@@ -185,6 +185,9 @@ input.inventory-qty::-webkit-inner-spin-button, input.inventory-qty::-webkit-out
 .journal-empty{color:hsl(var(--muted-foreground));font-style:italic;padding:.2rem .6rem}
 .journal-children{display:grid;gap:.35rem;margin:.35rem 0 0 1rem;padding-left:.5rem;border-left:1px dashed hsl(var(--border))}
 .journal-open{flex:1 1 8rem;min-width:0;padding:0;border:0;background:none;color:hsl(var(--foreground));text-align:left;overflow-wrap:anywhere}
+/* Etichette sotto il titolo: i tasti restano a destra. */
+.journal-title{flex:1 1 8rem;min-width:0;display:grid;gap:.2rem}
+.journal-title .inventory-mods svg{width:12px;height:12px;vertical-align:-.15em}
 .journal-open:hover{color:hsl(var(--primary))}
 .journal-note .entry-icons,.journal-folder .entry-icons{display:flex;gap:.25rem}
 
