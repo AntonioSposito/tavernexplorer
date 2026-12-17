@@ -318,6 +318,8 @@ export interface TurnEntry {
   hp?: { current: number; max: number };
   ac?: number;
   auras?: TokenAura[];
+  // Ultimo round in cui è iniziato il suo turno: tornare indietro e avanti non rigenera i PF due volte.
+  lastTurnRound?: number;
 }
 
 // Aura circolare intorno al token: raggio in ft dal bordo del token (Emanation 2024), colore esadecimale.

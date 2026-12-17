@@ -1,3 +1,4 @@
+import { effectiveSheet, effectsTotal, modifierTotal } from "./effects";
 import type { CharacterSheet, TurnEntry, TurnState } from "./types";
 
 export function replaceTurnEntries(state: TurnState, entries: TurnEntry[]): TurnState {
@@ -23,11 +24,27 @@ export function stepTurn(state: TurnState, direction: 1 | -1): TurnState {
   return {
     ...state, round, activeIndex,
     entries: state.entries.map((entry, index) => {
-      if (index !== activeIndex || !entry.conditions?.length) return entry;
+      if (index !== activeIndex) return entry;
+      const started = { ...entry, lastTurnRound: round };
+      if (!entry.conditions?.length) return started;
+      // Prima la cura, poi la durata: un effetto da 3 round cura 3 volte.
+      const healed = entry.hp && entry.lastTurnRound !== round ? { hp: { ...entry.hp, current: regenerated(entry.hp, effectsTotal(entry.conditions, "regeneration")) } } : {};
       const conditions = entry.conditions.flatMap((condition) => tickEffect(condition, round) ?? []);
-      return { ...entry, conditions };
+      return { ...started, ...healed, conditions };
     }),
   };
+}
+
+// PF attuali dopo la Rigenerazione di inizio turno: mai oltre il massimo, e a 0 PF non cura.
+function regenerated(hp: { current: number; max: number }, amount: number): number {
+  return hp.current > 0 && amount > 0 ? Math.max(hp.current, Math.min(hp.max, hp.current + Math.trunc(amount))) : hp.current;
+}
+
+// Rigenerazione di un PG (effetti, oggetti e tratti); la stessa scheda se non cambia nulla.
+export function regenerateSheet(sheet: CharacterSheet): CharacterSheet {
+  const { current } = sheet.combat.hp;
+  const next = regenerated({ current, max: effectiveSheet(sheet).combat.hp.max }, modifierTotal(sheet, "regeneration"));
+  return next === current ? sheet : { ...sheet, combat: { ...sheet.combat, hp: { ...sheet.combat.hp, current: next } } };
 }
 
 // Durata: scende di 1 al turno della creatura, una volta per round; null = scaduto. Gli effetti spenti non scendono.

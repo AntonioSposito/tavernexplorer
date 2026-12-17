@@ -46,7 +46,7 @@ import { ActionForm } from "./ActionForm";
 import { SpellForm } from "./SpellForm";
 import { higherLevelBonus, preparedCount } from "./spells";
 import { TurnOrder } from "./TurnOrder";
-import { stepTurn, tickSheetEffects } from "./turns";
+import { regenerateSheet, stepTurn, tickSheetEffects } from "./turns";
 import type { FiveToolsSource } from "./fivetoolsApi";
 import { fivetools, roll20Importer } from "./loadPart";
 import type { SpellOption } from "./fivetoolsCharacter";
@@ -540,13 +540,15 @@ export default function App({ phone, onPhoneExit }: { phone?: PhoneSession; onPh
     try { if (phone) { setTurns(next); await putRoomState(phone.room, "turns", next); } else { await setTurnState(next); setTurns(next); } return true; }
     catch (error) { const message = error instanceof Error ? error.message : "Turno non salvato"; if (OBR.isAvailable) await OBR.notification.show(message, "ERROR"); else setSyncNotice(message); return false; }
   }
-  // Avanti di un turno: se tocca a un PG, scendono anche le durate degli effetti sulla sua scheda.
+  // Avanti di un turno: se tocca a un PG, sulla sua scheda si applica la Rigenerazione e scendono le durate degli effetti.
   async function nextTurn() {
     const next = stepTurn(turns, 1);
     if (!await changeTurns(next)) return;
     const id = next.entries[next.activeIndex]?.characterId;
+    const regenerates = turns.entries[next.activeIndex]?.lastTurnRound !== next.round;
+    const startTurn = (sheet: CharacterSheet) => { const healed = regenerates ? regenerateSheet(sheet) : sheet; return tickSheetEffects(healed, next.round) ?? healed; };
     const entry = library.entries.find((item) => item.kind === "pc" && item.sheet.id === id);
-    if (entry?.kind === "pc" && tickSheetEffects(entry.sheet, next.round)) updateSheet(entry.sheet.id, (sheet) => tickSheetEffects(sheet, next.round) ?? sheet);
+    if (entry?.kind === "pc" && startTurn(entry.sheet) !== entry.sheet) updateSheet(entry.sheet.id, startTurn);
   }
 
   const visibleMessages = useMemo(() => messages.filter((message) => canViewMessage(message, player.id, player.role)), [messages, player.id, player.role]);

@@ -183,6 +183,30 @@ it("il giocatore vede turni e inventario comune dal cloud e, se autorizzato, ava
   expect((await roomState()).turns.value.activeIndex).toBe(1);
 });
 
+it("la Rigenerazione cura il PG all'inizio del suo turno, una volta sola tornando indietro e avanti", async () => {
+  vi.stubEnv("PHONE_GM_PASSWORD", "segreta");
+  const { gmToken } = await import("../api/_gmToken");
+  const sheet = { ...createBlankSheet("Ada"), id: "ada", effects: [{ id: "r", name: "Rigenerazione", active: true, modifiers: [{ id: "m", target: "regeneration", amount: 4 }] }] };
+  sheet.combat.hp = { current: 5, max: 20, temp: 0 };
+  await apiFetch("/api/sheets", { method: "PUT", body: JSON.stringify({ room: "r1", rev: 0, entry: { kind: "pc", sheet, acl: { view: [], edit: [] }, updatedBy: "GM" } }) });
+  await setRoomState("turns", { round: 1, activeIndex: 0, entries: [turnEntry, { id: "e2", name: "Ada", initiative: 8, characterId: "ada" }] });
+  localStorage.setItem(STORAGE_PHONE_SESSION, JSON.stringify({ room: "r1", name: "GM", gmToken: await gmToken("r1", "segreta") }));
+  await act(async () => root.render(<PhoneApp/>));
+  await settle();
+  await openTab("Turni");
+  const step = async (label: string) => { await act(async () => host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click()); await settle(); };
+  const hp = () => host.querySelector<HTMLInputElement>('input[aria-label="PF di Ada"]')!.value;
+  expect(hp()).toBe("5");
+  await step("Turno successivo");
+  expect(hp()).toBe("9");
+  await step("Turno precedente");
+  await step("Turno successivo");
+  expect(hp()).toBe("9");
+  await step("Turno successivo");
+  await step("Turno successivo");
+  expect(hp()).toBe("13");
+});
+
 it("senza permesso il giocatore non può avanzare il turno", async () => {
   await setRoomState("turns", { round: 1, activeIndex: 0, entries: [turnEntry] });
   localStorage.setItem(STORAGE_PHONE_SESSION, JSON.stringify({ room: "r1", name: "Marco" }));

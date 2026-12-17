@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { replaceTurnEntries, setTurnInitiative, stepTurn, tickSheetEffects } from "./turns";
+import { regenerateSheet, replaceTurnEntries, setTurnInitiative, stepTurn, tickSheetEffects } from "./turns";
 import { createBlankSheet } from "./blankSheet";
 import type { TurnEntry, TurnState } from "./types";
 
@@ -52,5 +52,27 @@ describe("turn order", () => {
       ["Benedizione", true, 1], ["Ira", false, undefined], ["Anello", true, undefined], ["Spento", false, 3],
     ]);
     expect(tickSheetEffects(ticked, 2)).toBeNull();
+  });
+
+  const regeneration = (amount: number, remainingRounds?: number) => ({ id: "regen", name: "Rigenerazione", active: true, modifiers: [{ id: "m", target: "regeneration", amount }], remainingRounds });
+
+  it("la Rigenerazione cura mostri e NPC a inizio turno, una volta per round e fino al massimo", () => {
+    const troll = (current: number, remainingRounds?: number): TurnState => ({ round: 1, activeIndex: 0, entries: [first, { ...second, hp: { current, max: 84 }, conditions: [regeneration(10, remainingRounds)] }] });
+    const healed = stepTurn(troll(50), 1);
+    expect(healed.entries[1].hp).toEqual({ current: 60, max: 84 });
+    expect(stepTurn(stepTurn(healed, -1), 1).entries[1].hp?.current).toBe(60);
+    expect(stepTurn(stepTurn(healed, 1), 1).entries[1].hp?.current).toBe(70);
+    expect(stepTurn(troll(80), 1).entries[1].hp?.current).toBe(84);
+    expect(stepTurn(troll(0), 1).entries[1].hp?.current).toBe(0);
+    // Ultimo round: cura e poi scade.
+    expect(stepTurn(troll(50, 1), 1).entries[1]).toMatchObject({ hp: { current: 60 }, conditions: [] });
+  });
+
+  it("la Rigenerazione cura il PG fino al massimo con gli effetti, non a 0 PF né da spenta", () => {
+    const sheet = createBlankSheet("Ada");
+    const at = (current: number, active = true) => ({ ...sheet, combat: { ...sheet.combat, hp: { current, max: 20, temp: 3 } }, effects: [{ ...regeneration(5), active }, { id: "aid", name: "Aiuto", active: true, modifiers: [{ id: "a", target: "hpMax", amount: 5 }] }] });
+    expect(regenerateSheet(at(10)).combat.hp).toEqual({ current: 15, max: 20, temp: 3 });
+    expect(regenerateSheet(at(22)).combat.hp.current).toBe(25);
+    for (const same of [at(0), at(25), at(10, false)]) expect(regenerateSheet(same)).toBe(same);
   });
 });

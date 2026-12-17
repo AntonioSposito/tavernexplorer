@@ -141,6 +141,7 @@ export const EFFECT_PRESETS: EffectPreset[] = [
   { emoji: "🧭", name: "Guida", en: "Guidance", description: "Aggiungi 1d4 a una prova di caratteristica con l'abilità scelta. Concentrazione, fino a 1 minuto.", modifiers: [], rounds: 10 },
   { emoji: "💨", name: "Schivata", en: "Dodge", description: "Gli attacchi contro di te hanno svantaggio se vedi chi attacca, e hai vantaggio ai TS di Destrezza. Fino all'inizio del tuo prossimo turno; finisce se sei Incapacitato o la tua velocità è 0.",
     modifiers: [adv("save:dexterity")], rounds: 1 },
+  { emoji: "💚", name: "Rigenerazione", en: "Regeneration", description: "Recuperi PF all'inizio di ogni tuo turno, fino al massimo. A 0 PF non recuperi niente.", modifiers: [{ target: "regeneration", amount: 1 }] },
 ];
 export const effectPreset = (name: string) => EFFECT_PRESETS.find((preset) => [preset.name, preset.en].some((item) => item.toLowerCase() === name.trim().toLowerCase()));
 

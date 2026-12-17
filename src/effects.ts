@@ -16,6 +16,8 @@ export const MODIFIER_GROUPS: Array<[label: string, targets: Target[]]> = [
     // CA base dell'armatura indossata: la usa solo il calcolo automatico della CA.
     ["armor:light", "Armatura leggera (CA base)"], ["armor:medium", "Armatura media (CA base)"], ["armor:heavy", "Armatura pesante (CA base)"],
     ["hpMax", "PF massimi"], ["speed", "Velocità (m)"], ["initiative", "Iniziativa"],
+    // Non cambia un valore della scheda: lo applica il turn order quando inizia il turno della creatura.
+    ["regeneration", "PF a inizio turno"],
   ]],
   ["Attacchi e magia", [["attack", "Tiri per colpire"], ["damage", "Danni"], ["spellAttack", "Attacco incantesimi"], ["spellSaveDc", "CD incantesimi"]]],
   ["Caratteristiche", ABILITY_KEYS.map((ability) => [`ability:${ability}`, ABILITY_LABELS[ability]])],

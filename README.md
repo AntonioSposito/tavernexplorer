@@ -86,6 +86,8 @@ vercel dev
   Il GM puo' avanzare o tornare al turno precedente, ritirare l'iniziativa e
   annotare condizioni con durata in round. Le condizioni scadono all'inizio
   del turno del combattente dopo il numero di round indicato.
+  L'effetto **Rigenerazione** (modificatore «PF a inizio turno») cura da solo a ogni
+  turno PG, mostri e NPC, fino al massimo; a 0 PF non cura.
   Dal tasto **Effetti** di un partecipante si aggiungono anche le auree: cerchi
   colorati intorno al token, con il raggio in ft misurato dal bordo del token.
   Le gestisce chi può modificarne la scheda e le vedono tutti, tranne quelle dei
@@ -240,7 +242,7 @@ La GitHub Action esegue build, lint e test su ogni push a `main` e sulle pull
 request. Il progetto Vercel collegato a GitHub pubblica automaticamente i push
 su `main`.
 
-## Limiti della versione 0.66.0
+## Limiti della versione 0.67.0
 
 - L'importatore richiede il blocco `normalized` di `roll20-sheet-export`.
 - Le formule ricavate dalle descrizioni vengono segnalate nelle note d'import.
