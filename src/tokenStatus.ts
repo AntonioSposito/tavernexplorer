@@ -206,13 +206,17 @@ async function syncAttached(key: string, desired: Map<string, { sig: string; bui
 let roomSheets: CloudSheet[] = [];
 async function loadRoomSheets(): Promise<void> {
   const response = await fetch(`/api/sheets?room=${encodeURIComponent(OBR.room.id)}`);
-  if (response.ok) roomSheets = ((await response.json()) as { sheets: CloudSheet[] }).sheets.filter((entry) => !entry.deletedAt);
+  if (!response.ok) return;
+  const { sheets } = await response.json() as { sheets: CloudSheet[] };
+  // A parità di rev resta la copia che c'è: può avere una modifica di questo browser non ancora salvata.
+  const known = new Map(roomSheets.map((entry) => [entry.sheet.id, entry]));
+  roomSheets = sheets.filter((entry) => !entry.deletedAt).map((entry) => { const current = known.get(entry.sheet.id); return current && current.rev >= entry.rev ? current : entry; });
 }
 
 // L'app scrive subito in cache le schede modificate, prima di salvarle: i token di questo browser non aspettano il server.
 function mergeCachedSheets(): void {
   const cached = new Map(storage.cloudCache.get(OBR.room.id).map((entry) => [entry.sheet.id, entry]));
-  roomSheets = roomSheets.map((entry) => { const local = cached.get(entry.sheet.id); return local && local.rev >= entry.rev ? local : entry; });
+  roomSheets = roomSheets.map((entry) => { const local = cached.get(entry.sheet.id); return local && (local.rev > entry.rev || (local.pending && local.rev === entry.rev)) ? local : entry; });
 }
 
 type BoundsOf = (tokenId: string) => ReturnType<typeof OBR.scene.items.getItemBounds>;

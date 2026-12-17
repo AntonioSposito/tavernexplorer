@@ -21,6 +21,7 @@ vi.mock("./fivetoolsApi", () => ({ loadFeats: vi.fn(async () => [
 ] }));
 const viewer = vi.hoisted(() => ({ name: "GM", role: "GM" as "GM" | "PLAYER", tokens: [] as unknown[], turns: [] as unknown[] }));
 const saveTurns = vi.hoisted(() => vi.fn<(state: { entries: unknown[] }) => Promise<void>>(async () => undefined));
+const setInitiative = vi.hoisted(() => vi.fn(async () => undefined));
 const openPanel = vi.hoisted(() => vi.fn(async () => undefined));
 const raisePanel = vi.hoisted(() => vi.fn(async () => undefined));
 const raisedState = vi.hoisted(() => ({ value: null as unknown }));
@@ -31,7 +32,7 @@ vi.mock("./obr", () => ({
   DEFAULT_PERMISSIONS: { playersEditInventory: true, playersImportContent: false, playersManageTurns: false },
   getPlayerInfo: async () => ({ id: viewer.name, ...viewer }),
   getTurnState: async () => ({ round: 1, activeIndex: 0, entries: viewer.turns }),
-  setTurnState: saveTurns,
+  setTurnState: saveTurns, setCharacterTokensInitiative: setInitiative,
   getSharedInventory: async () => [], getPermissions: async () => ({ playersEditInventory: true, playersImportContent: false, playersManageTurns: false }),
   getPartyCharacters: async () => [], getPartyMembers: async () => [{ id: "marco", name: "Marco", role: "PLAYER" }], getTokenImages: async () => ({}),
   onTurnStateChange: unsubscribe, onBroadcastMessage: unsubscribe, onSharedInventoryChange: unsubscribe, onPermissionsChange: unsubscribe,
@@ -1983,4 +1984,41 @@ it("Turno successivo mostra subito turno e PF rigenerati; se Owlbear non salva t
   await settle();
   expect(hp()).toBe("5");
   expect(host.querySelector(".turn-row.current")?.textContent).toContain("Goblin");
+});
+
+it("l'iniziativa dalla scheda entra nei turni senza aspettare il salvataggio della chat", async () => {
+  const sheet = importRoll20({ character: { name: "Ada" }, normalized: { identity: { character_name: "Ada" } } });
+  await apiFetch("/api/sheets", { method: "PUT", body: JSON.stringify({ room: "r1", rev: 0, entry: { kind: "pc", sheet, acl: { view: [], edit: [] }, updatedBy: "GM" } }) });
+  vi.stubGlobal("fetch", (input: string, init?: RequestInit) => init?.method === "POST" ? new Promise(() => undefined) : apiFetch(input, init));
+  await act(async () => root.render(<App/>));
+  await settle();
+  await act(async () => [...host.querySelectorAll<HTMLElement>(".metric")].find((item) => item.textContent?.includes("Iniziativa"))!.click());
+  await settle();
+  expect(setInitiative).toHaveBeenCalledWith(sheet.id, "Ada", expect.any(Number), expect.any(Number));
+});
+
+it("dal telefono il turno cambia subito, una rilettura più vecchia non lo riporta indietro e senza rete torna com'era", async () => {
+  const value = { round: 1, activeIndex: 0, entries: [{ id: "e1", name: "Goblin", initiative: 12 }, { id: "e2", name: "Orco", initiative: 8 }] };
+  let finish: (response: Response) => void = () => undefined;
+  vi.stubGlobal("fetch", (input: string, init?: RequestInit) => {
+    if (!input.startsWith("/api/room-state")) return apiFetch(input, init);
+    return init?.method === "PUT" ? new Promise<Response>((resolve) => { finish = resolve; }) : Promise.resolve(Response.json({ state: { turns: { value, updatedAt: 1 } } }));
+  });
+  const poll = vi.spyOn(globalThis, "setInterval");
+  await act(async () => root.render(<App phone={{ room: "r1", name: "GM", gmToken: "t" }}/>));
+  await settle();
+  const refresh = poll.mock.calls.filter(([, ms]) => ms === 10_000).map(([callback]) => callback as () => void);
+  poll.mockRestore();
+  expect(refresh).toHaveLength(1);
+  const current = () => host.querySelector(".turn-row.current")?.textContent;
+  await act(async () => host.querySelector<HTMLButtonElement>('.app-tabs [aria-label="Turni"]')!.click());
+  expect(current()).toContain("Goblin");
+  await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Turno successivo"]')!.click());
+  expect(current()).toContain("Orco");
+  await act(async () => refresh[0]());
+  await settle();
+  expect(current()).toContain("Orco");
+  await act(async () => finish(new Response("{}", { status: 500 })));
+  await settle();
+  expect(current()).toContain("Goblin");
 });

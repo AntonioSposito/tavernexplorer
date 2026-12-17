@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { regenerateSheet, replaceTurnEntries, setTurnInitiative, stepTurn, tickSheetEffects } from "./turns";
+import { regenerateSheet, replaceTurnEntries, setTurnInitiative, stepTurn, tickSheetEffects, undoTurnStart } from "./turns";
 import { createBlankSheet } from "./blankSheet";
 import type { TurnEntry, TurnState } from "./types";
 
@@ -74,5 +74,20 @@ describe("turn order", () => {
     expect(regenerateSheet(at(10)).combat.hp).toEqual({ current: 15, max: 20, temp: 3 });
     expect(regenerateSheet(at(22)).combat.hp.current).toBe(25);
     for (const same of [at(0), at(25), at(10, false)]) expect(regenerateSheet(same)).toBe(same);
+  });
+
+  it("annullare l'inizio del turno toglie solo cura e durate, non le modifiche fatte nel frattempo", () => {
+    const blank = createBlankSheet("Ada");
+    const ira = { id: "ira", name: "Ira", active: true, modifiers: [], remainingRounds: 1 };
+    const before = { ...blank, combat: { ...blank.combat, hp: { current: 5, max: 20, temp: 0 } }, effects: [regeneration(4), ira, { ...ira, id: "b", name: "Benedizione", remainingRounds: 3 }] };
+    const after = tickSheetEffects(regenerateSheet(before), 2)!;
+    expect(undoTurnStart(after, before, after)).toEqual(before);
+    // Nel frattempo: 3 danni, nome cambiato, Benedizione riportata a 10 round, effetto nuovo.
+    const added = { ...ira, id: "nuovo", name: "Scudo" };
+    const edited = { ...after, name: "Ada II", combat: { ...after.combat, hp: { ...after.combat.hp, current: 6 } }, effects: [...after.effects!.map((effect) => effect.id === "b" ? { ...effect, remainingRounds: 10 } : effect), added] };
+    const undone = undoTurnStart(edited, before, after);
+    expect(undone.name).toBe("Ada II");
+    expect(undone.combat.hp.current).toBe(2);
+    expect(undone.effects?.map((effect) => [effect.id, effect.active, effect.remainingRounds])).toEqual([["regen", true, undefined], ["ira", true, 1], ["b", true, 10], ["nuovo", true, 1]]);
   });
 });

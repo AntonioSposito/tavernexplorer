@@ -46,7 +46,7 @@ import { ActionForm } from "./ActionForm";
 import { SpellForm } from "./SpellForm";
 import { higherLevelBonus, preparedCount } from "./spells";
 import { TurnOrder } from "./TurnOrder";
-import { regenerateSheet, stepTurn, tickSheetEffects } from "./turns";
+import { regenerateSheet, stepTurn, tickSheetEffects, undoTurnStart } from "./turns";
 import type { FiveToolsSource } from "./fivetoolsApi";
 import { fivetools, roll20Importer } from "./loadPart";
 import type { SpellOption } from "./fivetoolsCharacter";
@@ -132,6 +132,9 @@ export default function App({ phone, onPhoneExit }: { phone?: PhoneSession; onPh
   const [turns, setTurns] = useState<TurnState>({ round: 1, activeIndex: 0, entries: [] });
   // Scritture dei turni in corso: nel frattempo gli avvisi di Owlbear sono più vecchi di ciò che si vede e si ignorano.
   const turnWrites = useRef(0);
+  // Dal telefono: numero dell'ultima modifica, per scartare le riletture partite prima, e ultimo stato salvato, a cui tornare se la rete fallisce.
+  const turnChanges = useRef(0);
+  const savedTurns = useRef(turns);
   // Solo dentro Owlbear: fino alla prima lettura dei metadati il turn order mostra lo skeleton.
   const [turnsLoading, setTurnsLoading] = useState(() => OBR.isAvailable && !phone);
   const [tokenImages, setTokenImages] = useState<Record<string, string>>({});
@@ -259,8 +262,8 @@ export default function App({ phone, onPhoneExit }: { phone?: PhoneSession; onPh
   // Turni, inventario e permessi arrivano al telefono dal cloud: li tiene allineati lo sfondo Owlbear del GM.
   useEffect(() => {
     if (!phone) return;
-    const refresh = () => { if (!document.hidden) void fetchRoomState(phone.room).then((state) => {
-      if (state.turns) setTurns(state.turns.value);
+    const refresh = () => { const change = turnChanges.current; if (!document.hidden) void fetchRoomState(phone.room).then((state) => {
+      if (state.turns && !turnWrites.current && change === turnChanges.current) { savedTurns.current = state.turns.value; setTurns(state.turns.value); }
       if (state.inventory) { setSharedInventoryState(state.inventory.value); storage.sharedInventory.set(state.inventory.value); }
       if (state.permissions) setPermissionState({ ...DEFAULT_PERMISSIONS, ...state.permissions.value });
     }).catch(() => undefined); };
@@ -329,7 +332,8 @@ export default function App({ phone, onPhoneExit }: { phone?: PhoneSession; onPh
     await broadcastMessage(message);
     setMessages((current) => { const next = [...current.filter((item) => item.id !== message.id), message].slice(-200); storage.messages.set(next); return next; });
     const room = chatRoom();
-    if (room) await postCloudMessage(room, message).catch(() => setSyncNotice("Messaggio non salvato nel cloud: chi è sull'altra app non lo vede"));
+    // Il messaggio è già in chat: chi aspetta publish (iniziativa, dadi vita) non aspetta anche il cloud.
+    if (room) void postCloudMessage(room, message).catch(() => setSyncNotice("Messaggio non salvato nel cloud: chi è sull'altra app non lo vede"));
   }
 
   // Con `attack` il messaggio include anche il danno: critico se il d20 naturale è nella gamma, nessun danno con un 1 naturale.
@@ -340,7 +344,8 @@ export default function App({ phone, onPhoneExit }: { phone?: PhoneSession; onPh
       const result = roll(formula, mode);
       const { card, title, body } = buildRollCard(name, formula, result, mode, attack);
       await publish(makeMessage({ kind: "roll", author: as?.author ?? active?.name ?? player.name, avatar: as?.avatar, characterId: as ? undefined : active?.id, title, body, card: as ? { ...card, monster: true } : card, formula: result.formula, total: result.total, dice: result.dice, visibility: as?.visibility ?? visibility }));
-      if (!as && active && visibility === "everyone") await showRollOnMap(active.id, title, result.total);
+      // La scritta sulla mappa non ferma chi usa il risultato.
+      if (!as && active && visibility === "everyone") void showRollOnMap(active.id, title, result.total).catch((error) => OBR.notification.show(error instanceof Error ? error.message : "Tiro non mostrato sulla mappa", "ERROR"));
       return result;
     } catch (error) {
       if (OBR.isAvailable) await OBR.notification.show(error instanceof Error ? error.message : "Tiro non valido", "ERROR");
@@ -503,7 +508,7 @@ export default function App({ phone, onPhoneExit }: { phone?: PhoneSession; onPh
   async function sendText() {
     const body = draft.trim();
     if (!body) return;
-    // Il box si svuota subito: publish aspetta anche il cloud, ma il messaggio compare già in chat.
+    // Il box si svuota subito, senza aspettare l'invio.
     setDraft("");
     const formula = chatRollFormula(body);
     try {
@@ -541,10 +546,11 @@ export default function App({ phone, onPhoneExit }: { phone?: PhoneSession; onPh
     // Si aggiorna subito: la rete rallenterebbe i turni e i campi numerici dei PF.
     setTurns(next);
     turnWrites.current++;
-    try { if (phone) await putRoomState(phone.room, "turns", next); else await setTurnState(next); return true; }
-    catch (error) { const message = error instanceof Error ? error.message : "Turno non salvato"; if (OBR.isAvailable) await OBR.notification.show(message, "ERROR"); else setSyncNotice(message); return false; }
+    const change = ++turnChanges.current;
+    try { if (phone) { await putRoomState(phone.room, "turns", next); savedTurns.current = next; } else await setTurnState(next); return true; }
+    catch (error) { if (phone && change === turnChanges.current) setTurns(savedTurns.current); const message = error instanceof Error ? error.message : "Turno non salvato"; if (OBR.isAvailable) await OBR.notification.show(message, "ERROR"); else setSyncNotice(message); return false; }
     // Finite le scritture vale ciò che c'è in Owlbear: comprende le modifiche altrui ignorate e annulla quelle non salvate.
-    finally { if (!--turnWrites.current && OBR.isAvailable) void getTurnState().then((state) => { if (!turnWrites.current) setTurns(state); }); }
+    finally { if (!--turnWrites.current && !phone && OBR.isAvailable) void getTurnState().then((state) => { if (!turnWrites.current) setTurns(state); }); }
   }
   // Avanti di un turno: se tocca a un PG, sulla sua scheda si applica la Rigenerazione e scendono le durate degli effetti.
   async function nextTurn() {
@@ -554,10 +560,12 @@ export default function App({ phone, onPhoneExit }: { phone?: PhoneSession; onPh
     const regenerates = turns.entries[next.activeIndex]?.lastTurnRound !== next.round;
     const startTurn = (sheet: CharacterSheet) => { const healed = regenerates ? regenerateSheet(sheet) : sheet; return tickSheetEffects(healed, next.round) ?? healed; };
     const entry = library.entries.find((item) => item.kind === "pc" && item.sheet.id === id);
-    if (entry?.kind !== "pc" || startTurn(entry.sheet) === entry.sheet) return;
-    // Anche la scheda cambia subito; se il turno non si salva torna com'era.
+    if (entry?.kind !== "pc") return;
+    const started = startTurn(entry.sheet);
+    if (started === entry.sheet) return;
+    // Anche la scheda cambia subito; se il turno non si salva si annullano cura e durate, non le altre modifiche.
     updateSheet(entry.sheet.id, startTurn);
-    if (!await saving) updateSheet(entry.sheet.id, () => entry.sheet);
+    if (!await saving) updateSheet(entry.sheet.id, (sheet) => undoTurnStart(sheet, entry.sheet, started));
   }
 
   const visibleMessages = useMemo(() => messages.filter((message) => canViewMessage(message, player.id, player.role)), [messages, player.id, player.role]);
@@ -916,7 +924,7 @@ function Messages({ messages, speakers, speakAs, setSpeakAs, playerName, draft, 
   const onScroll = () => { const list = listRef.current!; stickRef.current = list.scrollHeight - list.scrollTop - list.clientHeight < 40; setAtBottom(stickRef.current); };
   return <div className="messages">
     <nav className="message-filters" aria-label="Filtra messaggi">{([ ["all", "Tutti"], ["everyone", "Pubblici"], ["gm", "GM"], ["self", "Personali"] ] as const).map(([id, label]) => <button key={id} className={filter === id ? "active" : ""} aria-pressed={filter === id} onClick={() => setFilter(id)}>{label}</button>)}</nav>
-    <section className="message-list" ref={listRef} onScroll={onScroll} aria-live="polite">{shown.length === 0 && <div className="message-empty">Nessun messaggio in questa vista.</div>}{shown.map((message) => <article key={message.id} className={`message ${message.kind}${fresh.includes(message.id) ? " fresh" : ""}`}><header><strong className="message-author">{message.avatar && <img className="message-avatar" src={message.avatar} alt="" referrerPolicy="no-referrer"/>}<span>{message.author}{message.playerName && message.playerName !== message.author && <span className="message-player"> ({message.playerName})</span>}</span></strong><small>{messageTime(message.createdAt)} · {message.visibility === "everyone" ? "tutti" : message.visibility === "gm" ? "GM" : "solo io"}</small></header>{message.card ? <RollCardView card={message.card}/> : <>{message.title && <h3>{message.title}</h3>}<p>{message.body}</p>{message.kind === "roll" && <div className="roll-result"><span>{message.dice?.join(" + ")}</span><strong>{message.total}</strong></div>}</>}</article>)}{!atBottom && <button className="message-jump" aria-label="Vai all'ultimo messaggio" title="Vai all'ultimo messaggio" onClick={jumpToBottom}>↓</button>}</section>
+    <section className="message-list" ref={listRef} onScroll={onScroll} aria-live="polite">{shown.length === 0 && <div className="message-empty">Nessun messaggio in questa vista.</div>}{shown.map((message) => <article key={message.id} className={`message ${message.kind}${fresh.includes(message.id) ? " fresh" : ""}`}><header><strong className="message-author">{message.avatar && <img className="message-avatar" src={message.avatar} alt="" loading="lazy" referrerPolicy="no-referrer"/>}<span>{message.author}{message.playerName && message.playerName !== message.author && <span className="message-player"> ({message.playerName})</span>}</span></strong><small>{messageTime(message.createdAt)} · {message.visibility === "everyone" ? "tutti" : message.visibility === "gm" ? "GM" : "solo io"}</small></header>{message.card ? <RollCardView card={message.card}/> : <>{message.title && <h3>{message.title}</h3>}<p>{message.body}</p>{message.kind === "roll" && <div className="roll-result"><span>{message.dice?.join(" + ")}</span><strong>{message.total}</strong></div>}</>}</article>)}{!atBottom && <button className="message-jump" aria-label="Vai all'ultimo messaggio" title="Vai all'ultimo messaggio" onClick={jumpToBottom}>↓</button>}</section>
     <section className="composer"><textarea aria-label="Nuovo messaggio" value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (draft.trim()) send(); } }} placeholder="Scrivi un messaggio… (/roll 1d20+5 per tirare)"/><div><select aria-label="Parla come" value={speakAs} onChange={(event) => setSpeakAs(event.target.value)}><option value="">{playerName}</option>{speakers.map((sheet) => <option key={sheet.id} value={sheet.id}>{sheet.name}</option>)}</select><select aria-label="Destinatari" value={visibility} onChange={(event) => setVisibility(event.target.value as Visibility)}><option value="everyone">Tutti</option><option value="self">Solo io</option><option value="gm">Solo GM</option></select><button className="primary" disabled={!draft.trim()} onClick={send}>Invia</button></div>{visibility === "gm" && <small className="composer-note">Il GM deve avere l'estensione aperta almeno una volta per ricevere messaggi cifrati.</small>}</section>
   </div>;
 }

@@ -458,6 +458,8 @@ export type CloudSheet = {
   updatedAt: number;
   updatedBy: string;
   deletedAt?: number;
+  // Solo nella cache del browser: modifica non ancora salvata sul server.
+  pending?: boolean;
   acl: { view: string[]; edit: string[] };
 } & ({ kind: "pc"; sheet: CharacterSheet } | { kind: "npc"; sheet: MonsterSheet } | { kind: "note"; sheet: JournalNote } | { kind: "folder"; sheet: JournalFolder });
 

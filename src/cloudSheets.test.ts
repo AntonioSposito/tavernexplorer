@@ -164,3 +164,35 @@ it("saveNow invia subito le modifiche in attesa, e senza rete dice che non sono 
   await vi.advanceTimersByTimeAsync(200);
   expect(await saved).toBe(false);
 });
+
+it("una modifica altrui arrivata prima del salvataggio non si perde: vince e si segnala il conflitto", async () => {
+  const setHp = (value: number) => (entry: CloudSheet) => { (entry.sheet as unknown as { combat: { hp: { current: number } } }).combat.hp.current = value; return entry; };
+  const gm = open("GM", "GM");
+  await gm.library.add(pc("ada"));
+  const other = open("GM", "GM");
+  await other.library.refresh();
+  gm.library.update("ada", setHp(5));
+  other.library.update("ada", setHp(2));
+  await other.library.saveNow();
+  await gm.library.refresh();
+  await vi.advanceTimersByTimeAsync(200);
+  expect(gm.state.conflict).toContain("ada");
+  expect(hp(gm.state.entries[0])).toBe(2);
+  await other.library.refresh();
+  expect(hp(other.state.entries[0])).toBe(2);
+});
+
+it("una modifica fatta mentre la precedente si salva parte dopo, senza conflitto", async () => {
+  const setHp = (value: number) => (entry: CloudSheet) => { (entry.sheet as unknown as { combat: { hp: { current: number } } }).combat.hp.current = value; return entry; };
+  const gm = open("GM", "GM");
+  await gm.library.add(pc("ada"));
+  gm.library.update("ada", setHp(5));
+  const saving = gm.library.saveNow();
+  gm.library.update("ada", setHp(4));
+  await vi.advanceTimersByTimeAsync(300);
+  expect(await saving).toBe(true);
+  expect(gm.state.conflict).toBeNull();
+  const other = open("GM", "GM");
+  await other.library.refresh();
+  expect(hp(other.state.entries[0])).toBe(4);
+});

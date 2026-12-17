@@ -2,6 +2,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { STORAGE_CLOUD_CACHE, STORAGE_MONSTERS, TOKEN_AURA_META_KEY, TOKEN_BLOOD_META_KEY, TOKEN_META_KEY, TOKEN_STATS_META_KEY, TOKEN_STATUS_META_KEY } from "./constants";
 import { importRoll20 } from "./importer";
+import { bloodStage, setupTokenStatus, tokenConditionIcons, tokenStats } from "./tokenStatus";
 import type { CloudSheet, MonsterSheet, TurnEntry } from "./types";
 
 const scene = vi.hoisted(() => ({
@@ -11,6 +12,7 @@ const scene = vi.hoisted(() => ({
   local: [] as Array<{ id: string; type?: string; metadata: Record<string, unknown>; text?: { plainText: string }; width?: number; style?: { fillColor: string } }>,
   scale: { raw: "5ft", parsed: { multiplier: 5, unit: "ft", digits: 0 } },
   listeners: [] as Array<() => void>,
+  sheetsChanged: () => undefined as void,
 }));
 const filtered = <T,>(items: T[], filter?: (item: T) => boolean) => filter ? items.filter(filter) : items;
 vi.mock("@owlbear-rodeo/sdk", async (original) => {
@@ -37,7 +39,7 @@ vi.mock("@owlbear-rodeo/sdk", async (original) => {
     },
   } };
 });
-vi.mock("./obr", () => ({ getTurnState: async () => scene.turns, onSheetsChanged: () => () => undefined }));
+vi.mock("./obr", () => ({ getTurnState: async () => scene.turns, onSheetsChanged: (callback: () => void) => { scene.sheetsChanged = callback; return () => undefined; } }));
 
 beforeEach(() => { localStorage.clear(); scene.role = "GM"; scene.turns = { round: 1, activeIndex: 0, entries: [] }; scene.tokens = []; scene.local = []; scene.listeners = []; });
 
@@ -50,14 +52,12 @@ const pc = () => {
 const goblin = { id: "goblin", name: "Goblin", ac: 13 } as MonsterSheet;
 
 it("le icone delle condizioni sono nascoste ai giocatori se il turno è nascosto", async () => {
-  const { tokenConditionIcons } = await import("./tokenStatus");
   const turn: TurnEntry = { id: "turn", name: "Ada", initiative: 10, hidden: true, conditions: [{ id: "c", name: "Poisoned", remainingRounds: 2 }] };
   expect(tokenConditionIcons(turn, "PLAYER")).toEqual([]);
   expect(tokenConditionIcons(turn, "GM")).toEqual([{ icon: "🧪", rounds: 2 }]);
 });
 
 it("gli effetti di mostri e NPC (sul token) li vedono il GM e chi può vedere il mostro", async () => {
-  const { tokenConditionIcons } = await import("./tokenStatus");
   const turn: TurnEntry = { id: "turn", name: "Goblin", initiative: 10, conditions: [{ id: "c", name: "Poisoned" }] };
   expect(tokenConditionIcons(turn, "PLAYER")).toEqual([]);
   expect(tokenConditionIcons(turn, "PLAYER", undefined, undefined, true)).toEqual([{ icon: "🧪" }]);
@@ -65,7 +65,6 @@ it("gli effetti di mostri e NPC (sul token) li vedono il GM e chi può vedere il
 });
 
 it("per i PG le icone sono gli effetti attivi della scheda: emoji per le condizioni, iniziali per gli altri, +N oltre quattro", async () => {
-  const { tokenConditionIcons } = await import("./tokenStatus");
   const effect = (name: string, active = true) => ({ id: name, name, active, modifiers: [] });
   expect(tokenConditionIcons(undefined, "PLAYER", [effect("Poisoned"), effect("Bless", false), effect("Ring"), effect("Exhaustion 2"), effect("Concentrazione: Bless")])
     .map(({ icon }) => icon)).toEqual(["🧪", "Ri", "🪫", "🧠"]);
@@ -73,7 +72,6 @@ it("per i PG le icone sono gli effetti attivi della scheda: emoji per le condizi
 });
 
 it("disegna le icone in alto a sinistra, grandi come lo scudo della CA", async () => {
-  const { setupTokenStatus } = await import("./tokenStatus");
   vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ sheets: [] })));
   scene.tokens = [{ id: "t-gob", layer: "CHARACTER", visible: true, position: { x: 50, y: 50 }, metadata: {} }];
   scene.turns = { ...scene.turns, entries: [{ id: "e", name: "Goblin", initiative: 1, tokenId: "t-gob", conditions: [{ id: "c", name: "Prone" }, { id: "d", name: "Poisoned", remainingRounds: 3 }] }] };
@@ -87,7 +85,6 @@ it("disegna le icone in alto a sinistra, grandi come lo scudo della CA", async (
 });
 
 it("barra e CA per i PG, solo CA per NPC e mostri", async () => {
-  const { tokenStats } = await import("./tokenStatus");
   const sheet = pc();
   expect(tokenStats({ kind: "pc", sheet } as CloudSheet, undefined)).toEqual({ hp: { current: 8, max: 20, temp: 3 }, ac: 15 });
   expect(tokenStats({ kind: "npc", sheet: { ...goblin, ac: 12 } } as CloudSheet, undefined)).toEqual({ ac: 12 });
@@ -96,7 +93,6 @@ it("barra e CA per i PG, solo CA per NPC e mostri", async () => {
 });
 
 it("disegna barra e CA di tutti i PG per tutti, NPC e mostri per il GM e per chi può vederli, e le toglie quando il turn order le nasconde", async () => {
-  const { setupTokenStatus } = await import("./tokenStatus");
   const sheet = pc();
   const other = { ...pc(), id: "other" };
   const deleted = { ...pc(), id: "deleted" };
@@ -144,7 +140,6 @@ it("disegna barra e CA di tutti i PG per tutti, NPC e mostri per il GM e per chi
 });
 
 it("la CA sul token di un mostro comprende gli effetti accesi del token", async () => {
-  const { tokenStats } = await import("./tokenStatus");
   const turn: TurnEntry = { id: "t", name: "Goblin", initiative: 10, ac: 13, conditions: [
     { id: "a", name: "Shield of Faith", active: true, modifiers: [{ id: "m", target: "ac", amount: 2 }] },
     { id: "b", name: "Spento", active: false, modifiers: [{ id: "n", target: "ac", amount: 5 }] },
@@ -154,7 +149,6 @@ it("la CA sul token di un mostro comprende gli effetti accesi del token", async 
 });
 
 it("un PG a 0 PF ha per prima l'icona dei tiri contro la morte, con successi e fallimenti", async () => {
-  const { tokenConditionIcons } = await import("./tokenStatus");
   const effect = (name: string) => ({ id: name, name, active: true, modifiers: [] });
   expect(tokenConditionIcons(undefined, "PLAYER", ["Prone", "Blinded", "Stunned", "Charmed"].map(effect), { successes: 2, failures: 1 }))
     .toEqual([{ icon: "💀", successes: 2, failures: 1 }, { icon: "🛌" }, { icon: "🕶️" }, { icon: "+2" }]);
@@ -162,7 +156,6 @@ it("un PG a 0 PF ha per prima l'icona dei tiri contro la morte, con successi e f
 });
 
 it("disegna sul token del PG a 0 PF il teschio con i successi in verde e i fallimenti in rosso", async () => {
-  const { setupTokenStatus } = await import("./tokenStatus");
   const sheet = pc();
   sheet.combat.hp = { current: 0, max: 20, temp: 0 };
   sheet.combat.deathSaves = { successes: 2, failures: 1 };
@@ -176,7 +169,6 @@ it("disegna sul token del PG a 0 PF il teschio con i successi in verde e i falli
 });
 
 it("i PF cambiati nell'app arrivano al token dalla cache, senza aspettare il server; una cache più vecchia non conta", async () => {
-  const { setupTokenStatus } = await import("./tokenStatus");
   const sheet = pc();
   const entry = (current: number, rev: number) => ({ kind: "pc", rev, sheet: { ...sheet, combat: { ...sheet.combat, hp: { current, max: 20, temp: 0 } } }, acl: { view: [], edit: [] } });
   const request = vi.fn(async () => new Response(JSON.stringify({ sheets: [entry(8, 2)] })));
@@ -184,33 +176,39 @@ it("i PF cambiati nell'app arrivano al token dalla cache, senza aspettare il ser
   scene.tokens = [{ id: "t-ada", layer: "CHARACTER", visible: true, position: { x: 50, y: 50 }, metadata: { [TOKEN_META_KEY]: { characterId: sheet.id } } }];
   setupTokenStatus();
   const texts = () => scene.local.filter((item) => item.metadata[TOKEN_STATS_META_KEY]).map((item) => item.text?.plainText);
-  const cache = (current: number, rev: number) => {
+  const cache = (current: number, rev: number, pending = false) => {
     const key = `${STORAGE_CLOUD_CACHE}/r1`;
-    localStorage.setItem(key, JSON.stringify([entry(current, rev)]));
+    localStorage.setItem(key, JSON.stringify([{ ...entry(current, rev), pending }]));
     window.dispatchEvent(new StorageEvent("storage", { key }));
   };
   await vi.waitFor(() => expect(texts()).toContain("8/20"));
-  cache(13, 2);
+  cache(13, 2, true);
   await vi.waitFor(() => expect(texts()).toContain("13/20"));
   cache(1, 1);
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(texts()).toContain("13/20");
   expect(request).toHaveBeenCalledTimes(1);
+  // Un'altra finestra riscrive la cache con la sua copia vecchia e fa rileggere il server: i PF non ancora salvati restano.
+  cache(8, 2);
+  scene.sheetsChanged();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(texts()).toContain("13/20");
+  // Salvata: arriva la nuova rev.
+  cache(12, 3);
+  await vi.waitFor(() => expect(texts()).toContain("12/20"));
 });
 
 it("l'icona dell'Indebolimento ha il livello nel badge", async () => {
-  const { tokenConditionIcons } = await import("./tokenStatus");
   expect(tokenConditionIcons(undefined, "PLAYER", [{ id: "e", name: "Indebolimento 3", active: true, modifiers: [] }, { id: "o", name: "Exhaustion", active: true, modifiers: [] }]))
     .toEqual([{ icon: "🪫", level: 3 }, { icon: "🪫", level: 1 }]);
 });
 
 it("sangue sul token: sotto metà, sotto un quarto, a terra", async () => {
-  const { bloodStage } = await import("./tokenStatus");
   expect([undefined, { current: 10, max: 10 }, { current: 6, max: 10 }, { current: 5, max: 10 }, { current: 2, max: 10 }, { current: 0, max: 10 }].map(bloodStage)).toEqual([0, 0, 0, 1, 2, 3]);
 });
 
 it("a 0 PF la X rossa è sui token di mostri e NPC; sui PG solo con 3 fallimenti, altrimenti c'è solo il sangue", async () => {
-  const { setupTokenStatus } = await import("./tokenStatus");
   const sheet = pc();
   sheet.combat.hp = { current: 0, max: 20, temp: 0 };
   sheet.combat.deathSaves = { successes: 0, failures: 2 };
@@ -228,7 +226,6 @@ it("a 0 PF la X rossa è sui token di mostri e NPC; sui PG solo con 3 fallimenti
 });
 
 it("disegna le auree dal bordo del token: le vedono tutti, tranne quelle dei token nascosti ai giocatori", async () => {
-  const { setupTokenStatus } = await import("./tokenStatus");
   vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ sheets: [] })));
   const token = (id: string, visible: boolean) => ({ id, layer: "CHARACTER", visible, position: { x: 50, y: 50 }, metadata: {} });
   scene.tokens = [token("t-ada", true), token("t-spy", false)];

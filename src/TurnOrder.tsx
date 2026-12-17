@@ -74,7 +74,7 @@ export function TurnOrder({ state, canManage, images, onChange, onNext, onPrevio
       {state.entries.map((entry, index) => { const seesMonster = showMonsterEffects || !!(entry.characterId && canSeeMonster?.(entry.characterId)); const effectsShown = seesMonster || !!(entry.characterId && pcEffects?.[entry.characterId]); const stats = entry.hp ? { ...entry.hp, temp: 0, ac: entry.ac == null ? undefined : entry.ac + effectsTotal(entry.conditions, "ac") } : entry.characterId ? pcStats[entry.characterId] : undefined; return <article className={`turn-row ${index === state.activeIndex ? "current" : ""}`} key={entry.id} aria-current={index === state.activeIndex ? "true" : undefined}>
         <div className="turn-row-main">
           <span className="turn-avatar">
-            {images[entry.id] ? <img src={images[entry.id]} alt=""/> : <span>{initials(entry.name)}</span>}
+            {images[entry.id] ? <img src={images[entry.id]} alt="" loading="lazy"/> : <span>{initials(entry.name)}</span>}
             {canManage && <button className="turn-remove" aria-label={`Rimuovi ${entry.name}`} title="Rimuovi dal turn order" onClick={() => remove(entry)}><span/></button>}
           </span>
           <div className="turn-name">

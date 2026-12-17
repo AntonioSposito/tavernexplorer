@@ -30,6 +30,15 @@ Preferenze decise con l'utente. Valgono per ogni modifica futura.
 
 - **Critico e 1 naturale solo col colore del numero** (verde e rosso), senza scritte accanto.
 
+## Prestazioni
+
+Valgono per ogni funzione nuova e per il codice che si sta già modificando.
+
+- **Mai una richiesta per elemento.** Niente chiamate a `/api`, Redis o Owlbear dentro un ciclo: una sola lettura e una sola scrittura per tutto il gruppo. Se il gruppo è grande, blocchi (come il bestiario, 20 per volta).
+- **Ogni clic si vede subito.** L'interfaccia cambia prima della risposta della rete. Se il salvataggio fallisce, torna allo stato di prima e mostra un avviso. Il ritorno indietro non deve cancellare modifiche fatte da altri nel frattempo. Ogni azione nuova ha un test del salvataggio fallito.
+- **In cache ciò che cambia raramente.** I dati 5e.tools passano da `request` in `src/fivetoolsApi.ts` (Cache API, 7 giorni), i file statici da `Cache-Control` in `vercel.json`. Mai `localStorage` per dati grandi. Schede, turni e chat non si tengono in cache come dati statici: la fonte di verità è il server o la stanza.
+- **Immagini in liste e sotto la piega con `loading="lazy"`** e dimensioni fisse, così la pagina non salta. Non sulle immagini visibili subito, come l'avatar in testa alla scheda.
+
 ## Modo di lavorare
 
 - Il lavoro grande va diviso in fasi, con una verifica dopo ogni fase.

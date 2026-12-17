@@ -49,7 +49,8 @@ export function createCloudLibrary({ room, viewer, onChange, fetch: request = fe
     const merged = [...server.values()].map((entry) => pending.get(entry.sheet.id) ?? entry);
     // Le cartelle del Journal arrivano a tutti: quali mostrare lo decide il contenuto visibile (come Roll20).
     const entries = merged.filter((entry) => !entry.deletedAt && (entry.kind === "folder" || canViewCloudSheet(entry, viewer)));
-    if (!offline) storage.cloudCache.set(room, entries);
+    // pending: un'altra finestra senza modifiche riscrive la cache con la sua copia, più vecchia ma con la stessa rev.
+    if (!offline) storage.cloudCache.set(room, entries.map((entry) => ({ ...entry, pending: pending.has(entry.sheet.id) })));
     onChange({ entries, offline, conflict });
   }
 
@@ -92,10 +93,12 @@ export function createCloudLibrary({ room, viewer, onChange, fetch: request = fe
     inFlight.add(id);
     try {
       const { kind, sheet, acl } = entry;
-      const saved = await apply(id, await send("PUT", { rev: server.get(id)?.rev ?? 0, entry: { kind, sheet, acl, updatedBy: viewer.name } }));
+      // La rev è quella da cui è partita la modifica: se nel frattempo qualcuno ha salvato, il server risponde 409 invece di perdere la sua.
+      const saved = await apply(id, await send("PUT", { rev: entry.rev, entry: { kind, sheet, acl, updatedBy: viewer.name } }));
       // Una modifica arrivata durante l'invio resta in coda e riparte con la nuova rev.
-      if (!saved || pending.get(id) === entry) pending.delete(id);
-      else schedule(id);
+      const newer = pending.get(id);
+      if (!saved || !newer || newer === entry) pending.delete(id);
+      else { pending.set(id, { ...newer, rev: server.get(id)!.rev }); schedule(id); }
     } catch {
       offline = true;
     } finally {

@@ -1,5 +1,5 @@
 import { effectiveSheet, effectsTotal, modifierTotal } from "./effects";
-import type { CharacterSheet, TurnEntry, TurnState } from "./types";
+import type { CharacterEffect, CharacterSheet, TurnEntry, TurnState } from "./types";
 
 export function replaceTurnEntries(state: TurnState, entries: TurnEntry[]): TurnState {
   const activeId = state.entries[state.activeIndex]?.id;
@@ -45,6 +45,23 @@ export function regenerateSheet(sheet: CharacterSheet): CharacterSheet {
   const { current } = sheet.combat.hp;
   const next = regenerated({ current, max: effectiveSheet(sheet).combat.hp.max }, modifierTotal(sheet, "regeneration"));
   return next === current ? sheet : { ...sheet, combat: { ...sheet.combat, hp: { ...sheet.combat.hp, current: next } } };
+}
+
+// Turno non salvato: toglie dalla scheda solo la cura e le durate applicate a inizio turno (da before ad after).
+// Ciò che è cambiato nel frattempo resta.
+export function undoTurnStart(sheet: CharacterSheet, before: CharacterSheet, after: CharacterSheet): CharacterSheet {
+  const timing = ({ active, remainingRounds, lastTickRound }: CharacterEffect) => ({ active, remainingRounds, lastTickRound });
+  const find = (from: CharacterSheet, id: string) => from.effects?.find((effect) => effect.id === id);
+  const healed = after.combat.hp.current - before.combat.hp.current;
+  return {
+    ...sheet,
+    combat: { ...sheet.combat, hp: { ...sheet.combat.hp, current: Math.max(0, sheet.combat.hp.current - healed) } },
+    effects: sheet.effects?.map((effect) => {
+      const old = find(before, effect.id);
+      const ticked = find(after, effect.id);
+      return old && ticked && JSON.stringify(timing(effect)) === JSON.stringify(timing(ticked)) ? { ...effect, ...timing(old) } : effect;
+    }),
+  };
 }
 
 // Durata: scende di 1 al turno della creatura, una volta per round; null = scaduto. Gli effetti spenti non scendono.
