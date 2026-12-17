@@ -49,12 +49,22 @@ Ogni deploy di produzione aggiorna automaticamente l'estensione. Prima di
 modifiche incompatibili è necessario aumentare `version` in `package.json` e in
 `public/manifest.json`.
 
-### API delle schede (Upstash)
+### API (Upstash)
 
-`api/sheets.ts` è una Vercel Function che salva le schede in Upstash Redis
-(integrazione del Marketplace Vercel, regione `fra1`). Richiede le variabili
-`KV_REST_API_URL` e `KV_REST_API_TOKEN` (o `UPSTASH_REDIS_REST_URL` e
-`UPSTASH_REDIS_REST_TOKEN`), che restano solo lato server.
+Le Vercel Function in `api/` salvano i dati in Upstash Redis (integrazione del
+Marketplace Vercel, regione `fra1`):
+
+| Endpoint | Dati |
+|---|---|
+| `/api/sheets` | Schede, mostri condivisi, note e cartelle |
+| `/api/messages` | Messaggi “Tutti” e “Solo GM” |
+| `/api/bestiary` | Bestiario del GM, solo con il token GM |
+| `/api/room-state` | Copia di turni, inventario comune e permessi per chi è fuori da Owlbear |
+| `/api/join` | Accesso con password da fuori Owlbear |
+
+Richiedono le variabili `KV_REST_API_URL` e `KV_REST_API_TOKEN` (o
+`UPSTASH_REDIS_REST_URL` e `UPSTASH_REDIS_REST_TOKEN`), che restano solo lato
+server.
 
 `pnpm dev` serve solo il frontend. Per provare l'API in locale:
 
@@ -64,19 +74,39 @@ vercel env pull .env.local
 vercel dev
 ```
 
+### Accesso senza Owlbear
+
+Aprendo l'URL pubblico da telefono o da PC si entra con una password. Servono
+queste variabili d'ambiente:
+
+- `PHONE_ROOM`: ID della stanza, che il GM legge in **Impostazioni → Accesso
+  senza Owlbear**.
+- `PHONE_PASSWORD`: password dei giocatori. Dopo averla inserita si sceglie il
+  proprio nome tra quelli già usati nei permessi della libreria.
+- `PHONE_GM_PASSWORD` (facoltativa): password del GM. Dà il token GM, che serve
+  per leggere i messaggi “Solo GM” dal cloud e per salvarvi il bestiario. Il GM la
+  inserisce anche in **Impostazioni** dentro Owlbear, una volta per browser.
+
+Un deploy dà accesso a una sola stanza. Dopo 10 tentativi sbagliati bisogna
+aspettare 15 minuti. Turni, inventario comune e permessi passano dal telefono a Owlbear, e
+viceversa, solo quando il GM ha la stanza aperta in Owlbear.
+
 ## Dati e sincronizzazione
 
-- Schede dei personaggi e NPC: libreria cloud della stanza (Upstash, tramite
+- Schede dei personaggi e mostri condivisi: libreria cloud della stanza (Upstash, tramite
   `api/sheets`), con chiave l'id della stanza Owlbear. Il browser ne tiene solo
   una cache di lettura: se il server non risponde le schede restano visibili in
   sola lettura. All'apertura le schede salvate localmente dalle versioni
   precedenti vengono caricate nel cloud una volta sola e poi rimosse dal browser.
-- Bestiario: storage locale del browser. Ultimi 200 messaggi: storage
-  locale e cloud della stanza (i messaggi “Solo io” restano locali).
+- Bestiario: storage locale del browser del GM. Se il browser è collegato con la
+  password GM, anche cloud della stanza, così il GM lo ritrova in ogni browser. I
+  mostri condivisi con i giocatori e le cartelle stanno nella libreria cloud.
+- Ultimi 200 messaggi: storage locale e cloud della stanza (i messaggi “Solo io”
+  restano locali).
 - Owlbear documenta **200 MB di spazio cloud nel piano gratuito** per i dati
   dell'account ([piani e cloud storage](https://docs.owlbear.rodeo/docs/migration/migrate-from-1-to-2/#cloud-storage)).
   È distinto dai metadata della stanza usati qui per sincronizzare
-  inventario e turni. L'[API room](https://docs.owlbear.rodeo/extensions/apis/room/#setmetadata)
+  inventario, turni e permessi. L'[API room](https://docs.owlbear.rodeo/extensions/apis/room/#setmetadata)
   documenta per quei metadata un limite totale inferiore a **16 kB**.
 - I metadata condivisi della stanza sono controllati prima di ogni scrittura:
   TavernExplorer applica una propria soglia prudenziale di 14.000 byte, lasciando
@@ -99,57 +129,77 @@ vercel dev
   nota nuova la vede solo il GM. I giocatori vedono solo le note concesse e le
   cartelle che le contengono. Eliminando una cartella il suo contenuto sale di
   un livello. Ogni nota si può mostrare in chat.
-- Libreria: due sezioni, **Party** (schede dei personaggi) e **NPC** (statblock
-  aggiunti dal Bestiario con «Aggiungi agli NPC»). Solo il GM importa schede
-  (export Roll20 o TavernPack) e crea NPC; reimportare lo stesso personaggio
-  Roll20 aggiorna la scheda esistente mantenendo permessi e stato di gioco.
-  Per ogni scheda il GM sceglie **Può vedere** e **Può modificare** per nome
-  Owlbear o **Tutti**; di base solo il GM vede e modifica. Chi può modificare
-  può anche vedere. Le modifiche si salvano dopo un secondo e mezzo; gli altri
+- Libreria: le schede dei personaggi. Tutti possono creare un personaggio, vuoto o
+  con la creazione guidata di livello 1 (PHB 2024); chi lo crea può modificarlo.
+  Solo il GM importa schede (export Roll20 o TavernPack); reimportare lo stesso
+  personaggio Roll20 aggiorna la scheda esistente mantenendo permessi e stato di
+  gioco. Per ogni scheda il GM sceglie **Può vedere** e **Può modificare** per nome
+  Owlbear o **Tutti**; di base le schede importate le vede e modifica solo il GM.
+  Chi può modificare può anche vedere. Le modifiche si salvano dopo un secondo e mezzo; gli altri
   client ricevono un avviso via broadcast Owlbear e rileggono la libreria, con
   un controllo di riserva ogni 90 secondi a pannello visibile. Due modifiche
   concorrenti alla stessa scheda non si sovrascrivono: la seconda riceve la
   versione del server e un avviso.
-- Turn order e messaggi possono essere aperti come pannelli flottanti sulla mappa.
+- Bestiario: mostri e NPC insieme, organizzati in cartelle. Il GM li importa, li
+  crea, li duplica e li modifica. Per ogni mostro sceglie **Può vedere** e **Può
+  modificare**: i giocatori vedono solo i mostri condivisi con loro. Chi può
+  modificare un mostro ne tira le azioni, ne cambia i PF dal menu del token e gli
+  effetti dal turn order; lo
+  statblock lo modifica solo il GM.
+- Salita di livello: dalla scheda un popup applica le regole comuni a tutte le
+  classi (classe, PF, sottoclasse, aumento di caratteristica o talento). I
+  privilegi arrivano da 5e.tools come testo; ciò che resta da fare a mano è
+  elencato come promemoria nella tab Tratti.
+- Ogni tab può essere aperta come pannello flottante sulla mappa.
   Doppio clic sul titolo: riduce il pannello alla sola barra o lo riapre. "Porta davanti", accanto alla ×, lo mette
   sopra gli altri: Owlbear li impila in ordine di apertura, quindi il pannello viene chiuso e riaperto dov'era.
 - Buff, debuff e proprietà numeriche degli oggetti equipaggiati modificano CA,
   iniziativa, PF massimi, caratteristiche, tiri salvezza, abilità, CD, attacchi
   e danni senza riscrivere i valori di base. Gli oggetti nello zaino e gli
-  effetti disattivati non si applicano. La durata degli effetti sulla scheda
-  si aggiorna manualmente; le condizioni del tracker scadono per round.
+  effetti disattivati non si applicano. La durata in round scende da sola quando
+  nel turn order tocca al personaggio: un effetto scaduto resta sulla scheda,
+  spento. Fuori dai turni si aggiorna a mano.
 - La scheda include contatori personalizzati con recupero a riposo breve,
-  lungo o mai. Il riposo breve può spendere dadi vita e recupera i contatori
-  assegnati; il riposo lungo ripristina PF, slot e dadi vita, azzera i PF temporanei
+  lungo o mai, oppure un uso al breve e tutti al lungo. Il riposo breve può
+  spendere dadi vita e recupera i contatori assegnati; il riposo lungo ripristina PF, slot e dadi vita, azzera i PF temporanei
   e toglie un livello di Indebolimento secondo il profilo di regole. Per la Magia del Patto si può scegliere il
   recupero degli slot al riposo breve. Ogni riposo richiede conferma e viene
   registrato nei messaggi con la visibilità selezionata.
 - Collegamento token/scheda: metadata del token. Nella tab **Turni** il GM vede
   tutti i token dello strato Personaggi della scena, inclusi quelli senza
-  scheda. Può cercare un token e collegarlo a una scheda del party.
+  scheda. Può cercare un token e collegarlo a una scheda del party o a un mostro
+  del Bestiario. Un token con lo stesso nome di una scheda si collega da solo,
+  salvo quelli che il GM ha scollegato a mano.
   Le liste si aggiornano quando cambia la scena. Il menu contestuale del token
-  apre la scheda collegata; non assegna automaticamente la scheda attiva ai
-  token scollegati. Collegando un token, il proprietario Owlbear del token viene
+  apre la scheda collegata, intera o una sola parte (azioni, magia, risorse, prove,
+  abilità); non assegna automaticamente la scheda attiva ai token scollegati.
+  Collegando un token, il proprietario Owlbear del token viene
   assegnato al primo giocatore connesso che può modificare la scheda. Il GM può anche
   scegliere un proprietario diverso per un singolo token. Il controllo esclusivo
   richiede il permesso Owlbear "Owner Only" per lo strato Personaggi
   ([documentazione](https://docs.owlbear.rodeo/docs/permissions/)).
-- Dal menu contestuale si possono aggiungere o rimuovere più token dal tracker.
-  Per ogni token collegato a una scheda disponibile viene tirata l'iniziativa
-  usando il suo bonus; per gli altri viene chiesto un valore. Cliccando un nome
+- Dal menu contestuale si tira l'iniziativa di uno o più token, che entrano nel
+  turn order; chi c'è già prende il nuovo valore. Per ogni token collegato a una
+  scheda disponibile si usa il suo bonus; per gli altri il GM sceglie una scheda o
+  un valore. I token si tolgono dal turn order, non dal menu. Cliccando un nome
   nel tracker, il token viene evidenziato da un cerchio locale che svanisce.
-  Un giocatore senza il permesso "Gestire ordine dei turni" puo' aggiungere o
-  rimuovere solo i token dei PG e dei mostri condivisi che puo' modificare.
-- Dalla scheda aperta dal token si applicano danni, cure e PF
-  temporanei indicando una quantità. L'anteprima mostra i PF risultanti;
-  i danni consumano prima i PF temporanei, le cure si fermano al massimo
-  effettivo e azzerano i salvataggi morte quando restituiscono PF. I PF
-  temporanei non si sommano. I casi speciali dei danni a 0 PF restano manuali.
-- Sulla scena, etichette temporanee mostrano PF ridotti, PF temporanei e
-  condizioni con durata dei token collegati. Le etichette sono generate in
+  Un giocatore senza il permesso "Gestire ordine dei turni" puo' tirare
+  l'iniziativa solo per i token dei PG e dei mostri condivisi che puo' modificare.
+- PF: sulla scheda PF attuali e temporanei sono due campi separati, con frecce o
+  numero scritto a mano. Dalla voce **Punti ferita** del menu del token si scrive il
+  totale oppure `-7` per un danno e `+5` per una cura; nel turn order il GM scrive il
+  totale. In questi due casi i danni ai PG consumano prima i PF temporanei. Le cure
+  di un PG si fermano al massimo effettivo e azzerano i salvataggi morte quando
+  restituiscono PF. I casi speciali dei danni a 0 PF restano manuali.
+- Sulla scena, i token collegati mostrano barra dei PF, CA, icone degli effetti con
+  la durata, tiri salvezza contro la morte e sangue quando i PF scendono a metà
+  o meno. PF e CA dei PG li vedono tutti; quelli dei mostri il GM e chi può vederli, e
+  i PF solo se il mostro è nel turn order.
+  Il sangue lo vedono tutti. Il GM può nascondere barre, CA e sangue dalle opzioni
+  del turn order. Questi elementi sono generati in
   locale per ciascun partecipante tramite [scene.local](https://docs.owlbear.rodeo/extensions/apis/scene/local/):
   non occupano i metadata della stanza né diventano oggetti permanenti della
-  scena. I token nascosti non producono etichette per i giocatori.
+  scena. I token nascosti non mostrano nulla ai giocatori.
 - Import bestiario: dopo aver caricato un manuale o un file JSON, si scelgono
   uno o piu' mostri. Solo quelli selezionati vengono salvati e caricati come
   token `CHARACTER` con il nome del mostro. Quando il mirror non espone
@@ -157,8 +207,10 @@ vercel dev
 - Nuovi messaggi e risultati: broadcast effimero Owlbear e `/api/messages`
   (Redis), riletto ogni 15 secondi da telefono e Owlbear.
 
-**Privacy:** il bestiario resta nel browser che lo ha importato; non è
-sincronizzato con gli altri partecipanti. I messaggi “Solo io” restano
+**Privacy:** il bestiario resta nel browser del GM e, se collegato con la password
+GM, su Redis, dove il server lo restituisce solo con il token GM. I mostri
+condivisi stanno invece nella libreria, leggibile da chi conosce l'ID stanza, e ci
+restano anche dopo aver tolto i permessi. I messaggi “Solo io” restano
 locali. I messaggi “Tutti” nel cloud sono leggibili da chi conosce l'ID stanza,
 come le schede. I messaggi “Solo GM” stanno su Redis **in chiaro** e il server li
 restituisce solo con il token ottenuto da `PHONE_GM_PASSWORD`. Sono cifrati solo
@@ -166,14 +218,16 @@ nel broadcast Owlbear. Il GM deve aver aperto l'estensione per pubblicare la sua
 pubblica. La chiave privata resta nel browser del GM; se quel browser viene
 azzerato, i nuovi messaggi useranno una nuova chiave. Le vecchie copie locali
 dei messaggi inviati con versioni precedenti non vengono cifrate retroattivamente.
-I riepiloghi dei mostri partono da “Privato”:
-l'invio di una copia al party o al GM richiede una scelta per ogni elemento.
+I tiri e i riepiloghi dei mostri partono da “Solo GM”: per mostrarli al party si
+cambia la visibilità nella scheda del mostro.
 
 I contenuti 5e.tools vengono richiesti dal mirror sorgente pubblico del progetto
-solo quando si sceglie una sorgente nella dialog ricercabile. L’accesso diretto
+solo quando servono: elenco dei manuali nel Bestiario del GM, import dei mostri,
+cataloghi di magie e oggetti, creazione guidata e salita di livello. Restano nella
+cache del browser per 7 giorni. L’accesso diretto
 a `5e.tools/data` non viene usato perché la protezione Cloudflare blocca il fetch
 cross-origin degli iframe. TavernExplorer non include i dataset nel bundle.
-Le schede e gli NPC della libreria sono salvati sul server TavernExplorer
+Le schede e i mostri condivisi della libreria sono salvati sul server TavernExplorer
 (Upstash). Chi conosce l'id della stanza può leggerli e modificarli tramite
 l'API: i permessi della libreria sono applicati solo dall'estensione. È
 consigliato esportare backup regolari con **Esporta tutto**.
@@ -186,29 +240,31 @@ formato generale della scheda.
 
 ## Permessi
 
-Il GM trova una sezione **Permessi** nell’estensione. Le impostazioni vengono
+Il GM trova i permessi nella tab **Impostazioni**. Le impostazioni vengono
 salvate nei metadata della stanza e controllano modifica dell’inventario comune
-e ordine dei turni per i giocatori. Il Bestiario è visibile solo al GM.
+e ordine dei turni per i giocatori. Nel Bestiario i giocatori vedono solo i mostri
+condivisi con loro.
 
 **I permessi sono un patto d'onore, non una protezione.** Chi può vedere e chi
-può modificare schede, note, NPC e cartelle lo decide solo l'estensione. Il server `/api/sheets` restituisce
+può modificare schede, note, mostri condivisi e cartelle lo decide solo
+l'estensione. Il server `/api/sheets` restituisce
 tutta la libreria della stanza a chiunque ne conosca l'ID, e ogni giocatore in
 Owlbear lo conosce. Un giocatore che apre gli strumenti del browser può quindi
-leggere le note riservate al GM, gli NPC non condivisi e le schede degli altri, e
-anche modificarli. I nomi dei giocatori li sceglie ognuno, quindi il server non
+leggere le note riservate al GM, i mostri condivisi con altri e le schede degli
+altri, e anche modificarli. I nomi dei giocatori li sceglie ognuno, quindi il server non
 potrebbe comunque verificarli.
 
-Sono protetti davvero solo il bestiario del GM e i messaggi “Solo GM”, che il
+Sono protetti davvero solo i mostri del Bestiario mai condivisi e i messaggi “Solo GM”, che il
 server restituisce solo con il token GM (vedi **Privacy** in “Dati e sincronizzazione”).
 
 Al tavolo vale la regola di sempre: niente sbirciate. Chi non vuole spoiler non
 apre gli strumenti del browser e non chiama le API a mano; il GM tiene i segreti
-davvero importanti fuori dalla libreria (per esempio nel Bestiario, che il server
-dà solo con il token GM).
+davvero importanti fuori dalla libreria (per esempio in un mostro del Bestiario
+mai condiviso, che il server dà solo con il token GM).
 
 ## Backup TavernPack
 
-Da **Libreria → Esporta tutto** si scarica un file versionato conforme a
+Da **Libreria → Esporta tutto** il GM scarica un file versionato conforme a
 `public/tavernpack.schema.json`: personaggi, mostri, inventario
 comune, messaggi e stato dei turni. Le note del Journal restano nella libreria
 cloud e non sono incluse nel file. Lo stesso pulsante d'importazione accetta
@@ -216,9 +272,10 @@ sia export Roll20 sia TavernPack.
 
 ## Tiri di dado
 
-Ogni formula `d20` con modificatore apre una scelta Normale / Vantaggio /
-Svantaggio prima del tiro; le altre formule (danni compresi) tirano subito con la
-modalita' selezionata nella scheda. Il risultato viene scritto nel log dei
+I tiri partono subito al clic. Il menu Normale / Vantaggio / Svantaggio in alto
+nella scheda vale per i tiri con un `d20` e si combina con le altre fonti (effetti,
+condizioni, opzioni); le altre formule, danni compresi, lo ignorano. In chat si tira
+con `/roll 1d20+5` o `/r 2d6`. Il risultato viene scritto nel log dei
 messaggi, trasmesso via Owlbear quando condiviso e, quando la visibilita' e' "Tutti" e il
 personaggio ha un token collegato, mostrato per qualche secondo sulla mappa
 accanto al token.
@@ -239,10 +296,10 @@ pnpm exec boardown task get TE-9
 ```
 
 La GitHub Action esegue build, lint e test su ogni push a `main` e sulle pull
-request. Il progetto Vercel collegato a GitHub pubblica automaticamente i push
-su `main`.
+request; su un fork i workflow vanno prima abilitati nella tab Actions di GitHub. Il
+progetto Vercel collegato a GitHub pubblica automaticamente i push su `main`.
 
-## Limiti della versione 0.67.3
+## Limiti della versione 0.67.4
 
 - L'importatore richiede il blocco `normalized` di `roll20-sheet-export`.
 - Le formule ricavate dalle descrizioni vengono segnalate nelle note d'import.
@@ -254,10 +311,10 @@ su `main`.
   `beasts · <fonte> · TavernExplorer`).
 - I permessi della libreria valgono per il nome Owlbear: un giocatore che si
   rinomina perde l'accesso finché il GM non aggiorna la scheda, e il nuovo nome
-  vale solo dopo aver riaperto l'estensione. Senza rete o fuori da Owlbear non
-  ci sono schede modificabili.
-- Il permesso «Può modificare» sugli NPC non ha ancora effetto: manca un
-  editor degli statblock.
+  vale solo dopo aver riaperto l'estensione. Senza rete le schede sono in sola
+  lettura. Fuori da Owlbear si modificano solo entrando con la password.
+- Lo statblock di un mostro lo modifica solo il GM, anche se un giocatore ha «Può
+  modificare».
 - I permessi delle note del Journal, come quelli delle schede, sono applicati
   dall'interfaccia: chi conosce la stanza può leggerle via API.
 - I permessi di modifica sono applicati dall'interfaccia. I metadata della stanza
@@ -272,8 +329,9 @@ su `main`.
 - L'[API viewport](https://docs.owlbear.rodeo/extensions/apis/viewport/) consente
   il centraggio del token per il solo giocatore che preme il pulsante. La
   posizione dei token resta gestita dalla scena Owlbear.
-- Lo storico non viene recuperato da chi entra nella stanza dopo l'invio.
-- I riposi aggiornano PF, dadi vita, slot e contatori; esaurimento, riduzioni
+- Chi entra nella stanza dopo l'invio recupera dal cloud solo gli ultimi 200
+  messaggi “Tutti”; i “Solo GM” solo con il token GM.
+- I riposi aggiornano PF, dadi vita, slot, contatori e Indebolimento; riduzioni
   permanenti del massimo dei PF e ripristini speciali di classe richiedono
   ancora gestione manuale nella scheda.
 
@@ -287,3 +345,7 @@ License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
 Il materiale SRD usato è il testo delle regole Weapon Mastery
 (`WEAPON_MASTERIES` in `src/constants.ts`) e delle condizioni
 (`CONDITIONS` in `src/conditions.ts`).
+
+Le icone di incantesimi e oggetti sono di game-icons.net, licenza CC BY 3.0,
+ricolorate e incorniciate; i loro nomi vengono dall'SRD 5.1 e 5.2. Autori e licenze
+in [`public/icons/CREDITS.md`](public/icons/CREDITS.md).
