@@ -82,11 +82,12 @@ export async function addSelectedTokenToTurns(characterId: string, characterName
   const selected = await OBR.player.getSelection();
   const tokenId = selected?.[0];
   if (!tokenId) throw new Error("Seleziona prima un token");
+  let hidden = false;
   await OBR.scene.items.updateItems([tokenId], (items) => {
-    for (const item of items) item.metadata[TOKEN_META_KEY] = { characterId };
+    for (const item of items) { item.metadata[TOKEN_META_KEY] = { characterId }; hidden = !item.visible; }
   });
   const state = await getTurnState();
-  const entry: TurnEntry = { id: crypto.randomUUID(), name: characterName, initiative, initiativeBonus, tokenId, characterId };
+  const entry: TurnEntry = { id: crypto.randomUUID(), name: characterName, initiative, initiativeBonus, tokenId, characterId, ...(hidden ? { hidden } : {}) };
   await setTurnState(replaceTurnEntries(state, [...state.entries.filter((item) => item.tokenId !== tokenId), entry]));
 }
 
@@ -100,7 +101,7 @@ export async function setCharacterTokensInitiative(characterId: string, characte
   const missing = tokens.filter((token) => !state.entries.some((entry) => entry.tokenId === token.id));
   await setTurnState(replaceTurnEntries(state, [
     ...state.entries.map((entry) => ids.has(entry.tokenId ?? "") ? { ...entry, initiative, initiativeBonus } : entry),
-    ...missing.map((token): TurnEntry => ({ id: crypto.randomUUID(), name: characterName, initiative, initiativeBonus, tokenId: token.id, characterId })),
+    ...missing.map((token): TurnEntry => ({ id: crypto.randomUUID(), name: characterName, initiative, initiativeBonus, tokenId: token.id, characterId, ...(token.visible ? {} : { hidden: true }) })),
   ]));
 }
 

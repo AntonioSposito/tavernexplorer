@@ -184,3 +184,39 @@ it("auree: si creano, modificano ed eliminano nel popup, solo da chi può modifi
   expect(document.querySelector<HTMLInputElement>(".aura-name input")!.disabled).toBe(true);
   await act(async () => root.unmount());
 });
+
+it("i giocatori non vedono le voci dei token nascosti, e cambiando un nome non le cancellano", async () => {
+  Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", { configurable: true, value: true });
+  const state: TurnState = { round: 1, activeIndex: 1, entries: [
+    { id: "pc", name: "Ada", initiative: 15, characterId: "ada" },
+    { id: "ambush", name: "Assassino", initiative: 12, tokenId: "t", hidden: true },
+    { id: "gob", name: "Goblin", initiative: 8 },
+  ] };
+  const onChange = vi.fn();
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const render = (gm: boolean, canManage: boolean) => act(async () => root.render(<TurnOrder state={state} canManage={canManage} showHidden={gm} images={{}} onChange={onChange} onNext={() => undefined} onPrevious={() => undefined} active={null}/>));
+
+  await render(true, true);
+  expect(host.querySelectorAll(".turn-row")).toHaveLength(3);
+  expect(host.querySelector(".turn-row.current")?.textContent).toContain("Assassino");
+
+  await render(false, false);
+  expect(host.textContent).not.toContain("Assassino");
+  expect(host.textContent).toContain("Partecipanti: 2");
+  expect(host.querySelector(".turn-row.current")).toBeNull();
+  expect(host.querySelector('[aria-label="Modifica Goblin"]')).toBeNull();
+
+  await render(false, true);
+  await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Modifica Goblin"]')!.click());
+  const name = document.querySelector<HTMLInputElement>('input[aria-label="Nome nel turn order"]')!;
+  const save = () => document.querySelector<HTMLButtonElement>(".ui-dialog [data-save]")!;
+  const type = (value: string) => act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(name, value); name.dispatchEvent(new Event("input", { bubbles: true })); });
+  await type("  ");
+  expect(save().disabled).toBe(true);
+  await type(" Goblin zoppo ");
+  await act(async () => save().click());
+  expect(onChange).toHaveBeenCalledExactlyOnceWith({ ...state, entries: [state.entries[0], state.entries[1], { ...state.entries[2], name: "Goblin zoppo" }] });
+  expect(document.querySelector(".ui-dialog")).toBeNull();
+  await act(async () => root.unmount());
+});

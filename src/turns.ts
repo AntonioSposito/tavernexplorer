@@ -10,6 +10,9 @@ export function replaceTurnEntries(state: TurnState, entries: TurnEntry[]): Turn
   return { ...state, entries: sorted, activeIndex: activeIndex >= 0 ? activeIndex : Math.min(state.activeIndex, Math.max(0, sorted.length - 1)) };
 }
 
+// Voci che questo partecipante può vedere: quelle dei token nascosti solo il GM.
+export const visibleTurns = (state: TurnState, gm: boolean): TurnEntry[] => gm ? state.entries : state.entries.filter((entry) => !entry.hidden);
+
 export function setTurnInitiative(state: TurnState, entryId: string, initiative: number): TurnState {
   return replaceTurnEntries(state, state.entries.map((entry) => entry.id === entryId ? { ...entry, initiative } : entry));
 }

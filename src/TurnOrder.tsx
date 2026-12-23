@@ -2,9 +2,10 @@ import { useState } from "react";
 import { AuraList } from "./AuraList";
 import { asEffect, effectLabel, effectsTotal, isEffectOn } from "./effects";
 import { EffectList } from "./EffectsEditor";
-import { replaceTurnEntries, setTurnInitiative } from "./turns";
+import { EditIcon } from "./icons";
+import { replaceTurnEntries, setTurnInitiative, visibleTurns } from "./turns";
 import type { ActionEntry, CharacterEffect, CharacterSheet, RollCard, TurnEntry, TurnState } from "./types";
-import { Dialog } from "./ui";
+import { Button, Dialog, Input } from "./ui";
 
 
 // Effetti e auree della voce. Effetti: per un PG quelli della sua scheda, per mostri e NPC quelli del singolo token.
@@ -39,6 +40,8 @@ interface EffectProps {
 interface TurnOrderProps extends EffectProps {
   state: TurnState;
   canManage: boolean;
+  // Voci dei token nascosti sulla mappa: solo il GM.
+  showHidden?: boolean;
   images: Record<string, string>;
   onChange: (state: TurnState) => void;
   onNext: () => void;
@@ -61,24 +64,27 @@ function initials(name: string): string {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]?.toUpperCase()).join("");
 }
 
-export function TurnOrder({ state, canManage, images, onChange, onNext, onPrevious, onFocusToken, active, onAttach, onOpenForPlayers, showStats = false, pcStats = {}, onPcHp, showMonsterEffects = false, canSeeMonster, onMonsterEffects, pcEffects, onPcEffects, onShareEffect, canEditSheet }: TurnOrderProps) {
+export function TurnOrder({ state, canManage, showHidden = false, images, onChange, onNext, onPrevious, onFocusToken, active, onAttach, onOpenForPlayers, showStats = false, pcStats = {}, onPcHp, showMonsterEffects = false, canSeeMonster, onMonsterEffects, pcEffects, onPcEffects, onShareEffect, canEditSheet }: TurnOrderProps) {
   const [editing, setEditing] = useState(false);
   const [effectsId, setEffectsId] = useState<string | null>(null);
-  const effectsEntry = state.entries.find((entry) => entry.id === effectsId);
+  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
+  const shownEntries = visibleTurns(state, showHidden);
+  const activeId = state.entries[state.activeIndex]?.id;
+  const effectsEntry = shownEntries.find((entry) => entry.id === effectsId);
   const setHp = (entry: TurnEntry, current: number) => onChange({ ...state, entries: state.entries.map((item) => item.id === entry.id && item.hp ? { ...item, hp: { ...item.hp, current: Math.max(0, current) } } : item) });
   const remove = (entry: TurnEntry) => onChange(replaceTurnEntries(state, state.entries.filter((item) => item.id !== entry.id)));
   return <div className="turn-tracker">
-    <header className="turn-tracker-head"><span>Round {state.round}</span><span>Partecipanti: {state.entries.length}</span></header>
+    <header className="turn-tracker-head"><span>Round {state.round}</span><span>Partecipanti: {shownEntries.length}</span></header>
     <section className="turn-rows">
-      {state.entries.length === 0 && <p className="turn-empty">Nessun partecipante. Seleziona un token sulla mappa e collegalo a una scheda.</p>}
-      {state.entries.map((entry, index) => { const seesMonster = showMonsterEffects || !!(entry.characterId && canSeeMonster?.(entry.characterId)); const effectsShown = seesMonster || !!(entry.characterId && pcEffects?.[entry.characterId]); const stats = entry.hp ? { ...entry.hp, temp: 0, ac: entry.ac == null ? undefined : entry.ac + effectsTotal(entry.conditions, "ac") } : entry.characterId ? pcStats[entry.characterId] : undefined; return <article className={`turn-row ${index === state.activeIndex ? "current" : ""}`} key={entry.id} aria-current={index === state.activeIndex ? "true" : undefined}>
+      {shownEntries.length === 0 && <p className="turn-empty">Nessun partecipante. Seleziona un token sulla mappa e collegalo a una scheda.</p>}
+      {shownEntries.map((entry) => { const current = entry.id === activeId; const seesMonster = showMonsterEffects || !!(entry.characterId && canSeeMonster?.(entry.characterId)); const effectsShown = seesMonster || !!(entry.characterId && pcEffects?.[entry.characterId]); const stats = entry.hp ? { ...entry.hp, temp: 0, ac: entry.ac == null ? undefined : entry.ac + effectsTotal(entry.conditions, "ac") } : entry.characterId ? pcStats[entry.characterId] : undefined; return <article className={`turn-row ${current ? "current" : ""}`} key={entry.id} aria-current={current ? "true" : undefined}>
         <div className="turn-row-main">
           <span className="turn-avatar">
             {images[entry.id] ? <img src={images[entry.id]} alt="" loading="lazy"/> : <span>{initials(entry.name)}</span>}
             {canManage && <button className="turn-remove" aria-label={`Rimuovi ${entry.name}`} title="Rimuovi dal turn order" onClick={() => remove(entry)}><span/></button>}
           </span>
           <div className="turn-name">
-            {entry.tokenId && onFocusToken ? <button title="Evidenzia sulla mappa" onClick={() => { if (entry.tokenId) onFocusToken(entry.tokenId); }}>{entry.name}</button> : <strong>{entry.name}</strong>}
+            <div className="turn-name-line">{entry.tokenId && onFocusToken ? <button title="Evidenzia sulla mappa" onClick={() => { if (entry.tokenId) onFocusToken(entry.tokenId); }}>{entry.name}</button> : <strong>{entry.name}</strong>}{canManage && <button className="turn-rename" aria-label={`Modifica ${entry.name}`} title="Modifica" onClick={() => setRenaming({ id: entry.id, name: entry.name })}><EditIcon/></button>}</div>
             {/* Il GM cambia i PF dalla riga, senza aprire ⚙: per i PG si aggiorna la scheda. Il numero comprende i
                 PF temporanei; scrivendo un totale più basso si consumano prima quelli. */}
             {(showStats || (seesMonster && entry.hp)) && stats && <small className="turn-stats">PF {showStats && canManage ? <input aria-label={`PF di ${entry.name}`} title="PF attuali + temporanei" type="number" min="0" value={stats.current + stats.temp} onChange={(event) => { const value = Math.max(0, Math.trunc(Number(event.target.value)) || 0); if (entry.hp) setHp(entry, value); else if (entry.characterId) onPcHp?.(entry.characterId, value); }}/> : stats.current + stats.temp}/{stats.max}{stats.temp > 0 && ` (${stats.temp} temp.)`}{stats.ac != null && ` · CA ${stats.ac}`}</small>}
@@ -90,6 +96,10 @@ export function TurnOrder({ state, canManage, images, onChange, onNext, onPrevio
       </article>; })}
     </section>
     <Dialog open={!!effectsEntry} title={effectsEntry?.name ?? ""} description="Effetti, condizioni e auree" onClose={() => setEffectsId(null)}>{effectsEntry && <div className="action-form"><ConditionEditor entry={effectsEntry} state={state} gm={showMonsterEffects} onChange={onMonsterEffects ?? onChange} pcEffects={pcEffects} onPcEffects={onPcEffects} onShareEffect={onShareEffect} canEditSheet={canEditSheet}/></div>}</Dialog>
+    <Dialog confirmClose open={renaming !== null} title="Modifica nome" description="Cambia solo nel turn order: scheda e token restano come sono." onClose={() => setRenaming(null)}>{renaming && <form className="action-form" onSubmit={(event) => { event.preventDefault(); onChange({ ...state, entries: state.entries.map((item) => item.id === renaming.id ? { ...item, name: renaming.name.trim() } : item) }); setRenaming(null); }}>
+      <label><span>Nome</span><Input aria-label="Nome nel turn order" value={renaming.name} maxLength={80} autoFocus onChange={(event) => setRenaming({ ...renaming, name: event.target.value })}/></label>
+      <div className="action-form-buttons"><Button type="button" variant="secondary" onClick={() => setRenaming(null)}>Annulla</Button><Button type="submit" data-save disabled={!renaming.name.trim()}>Salva</Button></div>
+    </form>}</Dialog>
     {editing && canManage && <div className="turn-tools">
       {onOpenForPlayers && <button onClick={onOpenForPlayers}>Apri il turn order ai giocatori ↗</button>}
       {onAttach && <button onClick={onAttach} disabled={!active}>Collega scheda e token selezionato</button>}

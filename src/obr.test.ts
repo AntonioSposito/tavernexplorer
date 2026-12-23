@@ -6,9 +6,9 @@ import type { TurnState } from "./types";
 const room = vi.hoisted(() => ({ metadata: {} as Record<string, unknown>, setMetadata: vi.fn() }));
 const scene = vi.hoisted(() => ({ ready: true }));
 const tokens = [
-  { id: "t1", layer: "CHARACTER", metadata: { [TOKEN_META_KEY]: { characterId: "ada" } } },
-  { id: "t2", layer: "CHARACTER", metadata: { [TOKEN_META_KEY]: { characterId: "ada" } } },
-  { id: "t3", layer: "CHARACTER", metadata: { [TOKEN_META_KEY]: { characterId: "bob" } } },
+  { id: "t1", layer: "CHARACTER", visible: true, metadata: { [TOKEN_META_KEY]: { characterId: "ada" } } },
+  { id: "t2", layer: "CHARACTER", visible: false, metadata: { [TOKEN_META_KEY]: { characterId: "ada" } } },
+  { id: "t3", layer: "CHARACTER", visible: true, metadata: { [TOKEN_META_KEY]: { characterId: "bob" } } },
 ];
 vi.mock("@owlbear-rodeo/sdk", () => ({
   default: {
@@ -25,7 +25,7 @@ it("iniziativa dalla scheda: i token del PG entrano nei turni o prendono il nuov
   await setCharacterTokensInitiative("ada", "Ada", 17, 3);
   const entries = (room.setMetadata.mock.lastCall?.[0][TURN_META_KEY] as TurnState).entries;
   expect(entries.map((entry) => [entry.id === "e1" ? "e1" : "new", entry.tokenId, entry.initiative])).toEqual([["e1", "t1", 17], ["new", "t2", 17]]);
-  expect(entries[1]).toMatchObject({ name: "Ada", characterId: "ada", initiativeBonus: 3 });
+  expect(entries[1]).toMatchObject({ name: "Ada", characterId: "ada", initiativeBonus: 3, hidden: true });
 });
 
 it("le immagini dei token nei turni restano dopo il ricaricamento, anche se il token non è nella scena aperta", async () => {

@@ -311,6 +311,7 @@ export interface TurnEntry {
   initiative: number;
   tokenId?: string;
   characterId?: string;
+  // Token nascosto sulla mappa: i giocatori non vedono la voce. La tiene aggiornata il GM (fillTurnStats).
   hidden?: boolean;
   initiativeBonus?: number;
   conditions?: TurnCondition[];

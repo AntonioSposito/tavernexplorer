@@ -120,10 +120,9 @@ it("ritirando l'iniziativa di un token già nei turni il valore si aggiorna", as
   expect(entry.initiative).toBeGreaterThan(100);
 });
 
-it("per i token senza scheda il GM sceglie la scheda nel popover invece di scrivere il valore", async () => {
+it("per i token senza scheda il GM sceglie scheda, bonus o valore nel popover invece di scrivere il valore", async () => {
+  // Anche senza schede né mostri: nel popover si può tirare col bonus.
   mock.role = "GM";
-  const sheet = importRoll20({ character: { name: "Eroe" }, normalized: { identity: { character_name: "Eroe" } } });
-  localStorage.setItem(`${STORAGE_CLOUD_CACHE}/r1`, JSON.stringify([{ kind: "pc", sheet }]));
   const prompt = vi.spyOn(window, "prompt");
   await rollTokenInitiative([{ id: "token-2", name: "Goblin", metadata: {} }] as never);
   expect(prompt).not.toHaveBeenCalled();

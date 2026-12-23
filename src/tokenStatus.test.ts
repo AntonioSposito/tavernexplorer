@@ -39,7 +39,7 @@ vi.mock("@owlbear-rodeo/sdk", async (original) => {
     },
   } };
 });
-vi.mock("./obr", () => ({ getTurnState: async () => scene.turns, onSheetsChanged: (callback: () => void) => { scene.sheetsChanged = callback; return () => undefined; } }));
+vi.mock("./obr", () => ({ getTurnState: async () => scene.turns, setTurnState: async (state: typeof scene.turns) => { scene.turns = state; }, onSheetsChanged: (callback: () => void) => { scene.sheetsChanged = callback; return () => undefined; } }));
 
 beforeEach(() => { localStorage.clear(); scene.role = "GM"; scene.turns = { round: 1, activeIndex: 0, entries: [] }; scene.tokens = []; scene.local = []; scene.listeners = []; });
 
@@ -238,6 +238,8 @@ it("disegna le auree dal bordo del token: le vedono tutti, tranne quelle dei tok
   // Token largo 100, 30 px per piede: 100 + 2 × 10 × 30 e 100 + 2 × 30 × 30.
   await vi.waitFor(() => expect(widths("t-ada")).toEqual([700, 1900]));
   await vi.waitFor(() => expect(widths("t-spy")).toEqual([700]));
+  // Il GM segna nascosta la voce del token nascosto, così sparisce dal turn order dei giocatori.
+  expect((scene.turns.entries as TurnEntry[]).map((entry) => !!entry.hidden)).toEqual([false, true]);
 
   scene.role = "PLAYER";
   refresh();

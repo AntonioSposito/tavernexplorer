@@ -5,10 +5,11 @@ import type { CharacterSheet, TurnEntry } from "./types";
 export interface SceneToken {
   id: string;
   name: string;
+  visible: boolean;
   metadata: Record<string, unknown>;
 }
 
-export function linkedCharacterId(token: SceneToken): string | undefined {
+export function linkedCharacterId(token: Pick<SceneToken, "metadata">): string | undefined {
   const link = token.metadata[TOKEN_META_KEY];
   if (!link || typeof link !== "object" || !("characterId" in link)) return undefined;
   return typeof link.characterId === "string" ? link.characterId : undefined;
@@ -29,6 +30,6 @@ export function createTokenTurn(
   if (initiative === null) return null;
   return {
     id: crypto.randomUUID(), tokenId: token.id, characterId,
-    name, initiative, ...(bonus === undefined ? {} : { initiativeBonus: bonus }),
+    name, initiative, ...(token.visible ? {} : { hidden: true }), ...(bonus === undefined ? {} : { initiativeBonus: bonus }),
   };
 }

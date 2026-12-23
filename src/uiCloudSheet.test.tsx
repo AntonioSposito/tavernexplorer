@@ -2076,6 +2076,32 @@ it("Turno successivo mostra subito turno e PF rigenerati; se Owlbear non salva t
   expect(host.querySelector(".turn-row.current")?.textContent).toContain("Goblin");
 });
 
+it("il nome cambiato nei turni si vede subito; se Owlbear non salva torna quello di prima", async () => {
+  viewer.turns = [{ id: "e1", name: "Goblin", initiative: 12 }];
+  let fail: (reason: Error) => void = () => undefined;
+  saveTurns.mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = reject; }));
+  await act(async () => root.render(<App/>));
+  await settle();
+  await click("Turni");
+  await click("Modifica Goblin");
+  const input = document.querySelector<HTMLInputElement>('input[aria-label="Nome nel turn order"]')!;
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Capo"); input.dispatchEvent(new Event("input", { bubbles: true })); });
+  await act(async () => document.querySelector<HTMLButtonElement>(".ui-dialog [data-save]")!.click());
+  expect(host.querySelector(".turn-name")?.textContent).toContain("Capo");
+  await act(async () => fail(new Error("spazio finito")));
+  await settle();
+  expect(host.querySelector(".turn-name")?.textContent).toContain("Goblin");
+  expect(notify).toHaveBeenCalledWith("spazio finito", "ERROR");
+});
+
+it("il numero sulla tab Turni non conta per i giocatori i token nascosti", async () => {
+  viewer.turns = [{ id: "e1", name: "Ada", initiative: 12 }, { id: "e2", name: "Assassino", initiative: 9, hidden: true }];
+  viewer.name = "Marco"; viewer.role = "PLAYER";
+  await act(async () => root.render(<App/>));
+  await settle();
+  expect(host.querySelector('.app-tabs [aria-label="Turni"]')?.textContent).toBe("1");
+});
+
 it("le immagini dei mostri nei turni arrivano quando la mappa è pronta, anche se il pannello si è caricato prima", async () => {
   viewer.turns = [{ id: "t1", name: "Guard", initiative: 1, tokenId: "token-guard" }];
   await act(async () => root.render(<App/>));

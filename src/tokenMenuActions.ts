@@ -88,15 +88,14 @@ export async function rollTokenInitiative(items: Item[]): Promise<void> {
   const current = (roomMeta[TURN_META_KEY] as unknown as TurnState | undefined) ?? { round: 1, activeIndex: 0, entries: [] };
   const added: TurnEntry[] = [];
   const rolled: InitiativeRolled[] = [];
-  // Token senza scheda: il GM sceglie la scheda (o il valore) nel popover; gli altri scrivono il valore.
+  // Token senza scheda: il GM sceglie la scheda, il bonus o il valore nel popover; gli altri scrivono il valore.
   const unlinked: string[] = [];
-  const pick = gm && (linkedSheets.length > 0 || monsters.length > 0);
   for (const item of items) {
     const monster = monsters.find((entry) => entry.id === linkedCharacterId(item));
-    if (monster) { const turn = monsterTokenTurn(item.id, monster); added.push(turn.turn); rolled.push(turn.rolled); continue; }
+    if (monster) { const turn = monsterTokenTurn(item, monster); added.push(turn.turn); rolled.push(turn.rolled); continue; }
     const entry = createTokenTurn(item, linkedSheets,
       (_bonus, sheet) => { const roll = rollSheetInitiative(sheet); rolled.push(roll.rolled); return roll.initiative; },
-      (name) => { if (pick) { unlinked.push(item.id); return null; } const value = window.prompt(`Iniziativa per ${name}`, "0"); return value === null ? null : Number(value) || 0; },
+      (name) => { if (gm) { unlinked.push(item.id); return null; } const value = window.prompt(`Iniziativa per ${name}`, "0"); return value === null ? null : Number(value) || 0; },
     );
     if (entry) added.push(entry);
   }

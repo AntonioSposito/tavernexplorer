@@ -29,6 +29,9 @@ body:has(.floating-handle~.app-body .turn-tracker){min-width:0}
 .turn-name strong,.turn-name button{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:1rem;font-weight:600;text-align:left}
 .turn-name button{border:0;background:transparent;color:inherit;padding:0}
 .turn-name button:hover{text-decoration:underline}
+.turn-name-line{display:flex;align-items:center;gap:.3rem;min-width:0}
+.turn-name .turn-rename{flex:none;display:inline-flex;align-items:center;justify-content:center;width:1.5rem;height:1.5rem;color:hsl(var(--muted-foreground))}
+.turn-name .turn-rename:hover{color:hsl(var(--primary))}
 .turn-name small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.7rem;color:hsl(var(--muted-foreground))}
 /* PF modificabili dalla riga: campo grande quanto basta per cliccarlo e scriverci al volo. */
 .turn-name small.turn-stats{font-size:.78rem;line-height:1.9rem}

@@ -3,7 +3,7 @@ import { TOKEN_META_KEY } from "./constants";
 import { fillTurnStats } from "./turnStats";
 import type { TurnState } from "./types";
 
-const token = (id: string, characterId?: string) => ({ id, name: id, metadata: characterId ? { [TOKEN_META_KEY]: { characterId } } : {} });
+const token = (id: string, characterId?: string) => ({ id, name: id, visible: true, metadata: characterId ? { [TOKEN_META_KEY]: { characterId } } : {} });
 const statblocks = new Map([["goblin", { name: "Goblin", ac: 15, hp: { average: 7, formula: "2d6" } }], ["ogre", { name: "Ogre", ac: 11, hp: { average: 59, formula: "7d10+21" } }]]);
 const state = (entries: TurnState["entries"]): TurnState => ({ round: 1, activeIndex: 0, entries });
 
@@ -28,4 +28,14 @@ it("ricarica i valori se il token passa a un altro mostro e li toglie se passa a
 
 it("ignora le voci senza token sulla scena", () => {
   expect(fillTurnStats(state([{ id: "e", name: "Goblin", initiative: 12, tokenId: "altrove" }]), [], statblocks)).toBeNull();
+});
+
+it("la voce è nascosta ai giocatori finché il token è nascosto, senza toccare nome e danni", () => {
+  const entry = { id: "e", name: "Capo", initiative: 12, tokenId: "t", characterId: "goblin", hp: { current: 3, max: 7 }, ac: 15 };
+  const hidden = fillTurnStats(state([entry]), [{ ...token("t", "goblin"), visible: false }], statblocks)!;
+  expect(hidden.entries[0]).toEqual({ ...entry, hidden: true });
+  expect(fillTurnStats(hidden, [{ ...token("t", "goblin"), visible: false }], statblocks)).toBeNull();
+  expect(fillTurnStats(hidden, [token("t", "goblin")], statblocks)?.entries[0]).toEqual(entry);
+  // Token fuori dalla scena aperta: resta com'era.
+  expect(fillTurnStats(hidden, [], statblocks)).toBeNull();
 });

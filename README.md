@@ -118,6 +118,9 @@ viceversa, solo quando il GM ha la stanza aperta in Owlbear.
   del turno del combattente dopo il numero di round indicato.
   L'effetto **Rigenerazione** (modificatore «PF a inizio turno») cura da solo a ogni
   turno PG, mostri e NPC, fino al massimo; a 0 PF non cura.
+  Le voci dei token nascosti sulla mappa le vede solo il GM; quando il GM mostra il
+  token, la voce compare anche ai giocatori. La matita accanto al nome lo cambia
+  solo nel turn order.
   Dal tasto **Effetti** di un partecipante si aggiungono anche le auree: cerchi
   colorati intorno al token, con il raggio in ft misurato dal bordo del token.
   Le gestisce chi può modificarne la scheda e le vedono tutti, tranne quelle dei
@@ -191,8 +194,8 @@ viceversa, solo quando il GM ha la stanza aperta in Owlbear.
   ([documentazione](https://docs.owlbear.rodeo/docs/permissions/)).
 - Dal menu contestuale si tira l'iniziativa di uno o più token, che entrano nel
   turn order; chi c'è già prende il nuovo valore. Per ogni token collegato a una
-  scheda disponibile si usa il suo bonus; per gli altri il GM sceglie una scheda o
-  un valore. I token si tolgono dal turn order, non dal menu. Cliccando un nome
+  scheda disponibile si usa il suo bonus; per gli altri il GM sceglie una scheda,
+  un valore o un bonus da sommare a 1d20 (tiro in chat solo al GM). I token si tolgono dal turn order, non dal menu. Cliccando un nome
   nel tracker, il token viene evidenziato da un cerchio locale che svanisce.
   Un giocatore senza il permesso "Gestire ordine dei turni" puo' tirare
   l'iniziativa solo per i token dei PG e dei mostri condivisi che puo' modificare.
@@ -318,7 +321,7 @@ La GitHub Action esegue build, lint e test su ogni push a `main` e sulle pull
 request; su un fork i workflow vanno prima abilitati nella tab Actions di GitHub. Il
 progetto Vercel collegato a GitHub pubblica automaticamente i push su `main`.
 
-## Limiti della versione 0.77.0
+## Limiti della versione 0.78.0
 
 - L'importatore richiede il blocco `normalized` di `roll20-sheet-export`.
 - Le formule ricavate dalle descrizioni vengono segnalate nelle note d'import.
