@@ -154,6 +154,7 @@ viceversa, solo quando il GM ha la stanza aperta in Owlbear.
   statblock e l'immagine token li modifica solo il GM, dal popup **Modifica**.
 - I popup che salvano qualcosa, se chiusi con ×, Esc o un clic fuori dopo una
   modifica, chiedono se salvarla, perderla o continuare. **Annulla** chiude subito.
+  La riga con **Annulla** e **Salva** resta fissa in fondo mentre il form scorre.
 - Salita di livello: dalla scheda un popup applica le regole comuni a tutte le
   classi (classe, PF, sottoclasse, aumento di caratteristica o talento). I
   privilegi arrivano da 5e.tools come testo; ciò che resta da fare a mano è
@@ -317,7 +318,7 @@ La GitHub Action esegue build, lint e test su ogni push a `main` e sulle pull
 request; su un fork i workflow vanno prima abilitati nella tab Actions di GitHub. Il
 progetto Vercel collegato a GitHub pubblica automaticamente i push su `main`.
 
-## Limiti della versione 0.76.0
+## Limiti della versione 0.77.0
 
 - L'importatore richiede il blocco `normalized` di `roll20-sheet-export`.
 - Le formule ricavate dalle descrizioni vengono segnalate nelle note d'import.

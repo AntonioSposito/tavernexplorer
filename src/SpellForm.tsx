@@ -70,8 +70,8 @@ export function SpellForm({ spell, level, onSave, onCancel, onDelete }: { spell:
     <label><span>Descrizione</span><Textarea value={draft.description} onChange={(event) => patch({ description: event.target.value })}/></label>
     <label><span>Ai livelli superiori</span><Textarea value={draft.higherLevelText} onChange={(event) => patch({ higherLevelText: event.target.value })}/></label>
     <div className="action-form-row">{field("Classe", "spellClass")}{field("Tipo", "spellType")}</div>
-    {error && <Alert tone="danger">{error}</Alert>}
     <div className="action-form-buttons">
+      {error && <Alert tone="danger">{error}</Alert>}
       {onDelete && <Button type="button" variant="destructive" onClick={() => { if (window.confirm(`Eliminare ${draft.name || "questo incantesimo"}?`)) onDelete(); }}>Elimina</Button>}
       <Button type="button" variant="secondary" onClick={onCancel}>Annulla</Button>
       <Button type="submit" data-save>Salva</Button>

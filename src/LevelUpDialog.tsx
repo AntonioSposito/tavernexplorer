@@ -128,7 +128,6 @@ export function LevelUpForm({ sheet, onClose, onConfirm }: { sheet: CharacterShe
     {ready?.failed && <div className="level-up-box"><small role="alert">Privilegi non caricati da 5e.tools. Riprova, oppure conferma e mettili a mano nei tratti.</small><Button type="button" variant="secondary" onClick={() => { setLoaded(null); setAttempt(attempt + 1); }}>Riprova</Button></div>}
     {!!choices.reminders?.length && <section className="level-up-summary" aria-label="Da aggiornare a mano"><h3>Da aggiornare a mano</h3><ul>{choices.reminders.map((line) => <li key={line}>{line}</li>)}</ul></section>}
     <small>I privilegi sono tratti di solo testo. Le cose da aggiornare a mano restano in un avviso nella tab Tratti.</small>
-    {missing.length > 0 && <small>Per confermare scegli {missing.join(" e ")}.</small>}
-    <div className="action-form-buttons"><Button type="button" variant="secondary" onClick={onClose}>Annulla</Button><Button type="button" disabled={!ready || missing.length > 0} onClick={confirm}>Conferma</Button></div>
+    <div className="action-form-buttons">{missing.length > 0 && <small>Per confermare scegli {missing.join(" e ")}.</small>}<Button type="button" variant="secondary" onClick={onClose}>Annulla</Button><Button type="button" disabled={!ready || missing.length > 0} onClick={confirm}>Conferma</Button></div>
   </div>;
 }

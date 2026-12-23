@@ -121,8 +121,8 @@ export function ActionForm({ action, sheet, onSave, onCancel, onDelete }: { acti
     <label><span>Descrizione</span><Textarea value={draft.description ?? ""} onChange={(event) => patch({ description: event.target.value || undefined })}/></label>
 
     {preview && <p className="action-form-preview">{[preview.attackBonus != null && `Attacco ${signed(preview.attackBonus)}`, preview.damage && `Danno ${preview.damage}`, preview.attackBonus != null && preview.critDamage && `Critico ${preview.critDamage}`, preview.saveDc != null && `CD ${preview.saveDc}`].filter(Boolean).join(" · ") || "Nessun tiro"}</p>}
-    {error && <Alert tone="danger">{error}</Alert>}
     <div className="action-form-buttons">
+      {error && <Alert tone="danger">{error}</Alert>}
       {onDelete && <Button type="button" variant="destructive" onClick={() => { if (window.confirm(`Eliminare ${draft.name || "questa azione"}?`)) onDelete(); }}>Elimina</Button>}
       <Button type="button" variant="secondary" onClick={onCancel}>Annulla</Button>
       <Button type="submit" data-save>Salva</Button>

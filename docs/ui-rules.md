@@ -11,6 +11,7 @@ Preferenze decise con l'utente. Valgono per ogni modifica futura.
 
 - **Creare e modificare sempre in un popup.** Ogni sezione di ogni scheda (azioni, magie, risorse, competenze, buff/debuff, …) apre un `Dialog` per creare o modificare una voce. Niente form o campi di modifica aperti direttamente nella pagina. "Elimina" sta dentro il popup di modifica, non sulla riga.
 - **Niente modifiche perse chiudendo un popup.** Ogni `Dialog` che salva qualcosa ha `confirmClose`: dopo una modifica ×, Esc e clic fuori chiedono se continuare, chiudere senza salvare o salvare e chiudere. "Annulla" chiude subito. Il pulsante "Salva" del popup ha `data-save`: è quello che "Salva e chiudi" preme. I popup che fanno un'azione (Sposta, Dai PE, Conferma livello) non ce l'hanno.
+- **Salva e Annulla sempre visibili.** Nei popup la riga `.action-form-buttons` è l'ultima del form e resta fissa in fondo. Gli errori di salvataggio vanno dentro quella riga, altrimenti restano fuori vista.
 - **Stessi tasti per tutte le sezioni.** Sulla riga di ogni voce, a destra, i pulsanti di `.entry-icons` con le icone di `src/icons.tsx`, come in Azioni e Magia:
   - `ChatIcon`, `aria-label="Mostra in chat <nome>"`, `title="Mostra in chat"`.
   - `EditIcon`, `aria-label="Modifica <nome>"`, `title="Modifica"`, visibile solo a chi può modificare la scheda.
