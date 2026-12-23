@@ -140,7 +140,14 @@ it("l'immagine token di un mostro si cambia dal popup Modifica, si toglie e con 
   expect(host.querySelector<HTMLImageElement>(".statblock-head img")?.src).toBe("https://owlbear.example/token.png");
   await click("Modifica");
   await click("Rimuovi immagine");
+  // × con modifiche non salvate chiede conferma: rifiutando il popup resta aperto.
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  await click("Chiudi");
+  expect(confirm).toHaveBeenCalledTimes(1);
+  expect(host.querySelector(".ui-dialog h2")?.textContent).toBe("Modifica mostro");
+  confirm.mockRestore();
   await click("Annulla");
+  expect(host.querySelector(".ui-dialog")).toBeNull();
   expect(stored().image).toBe("https://owlbear.example/token.png");
   await click("Modifica");
   await click("Rimuovi immagine");
@@ -1342,6 +1349,11 @@ it("nel popup Nuovo oggetto importa i campi da 5e.tools", async () => {
   expect(host.querySelector<HTMLInputElement>('input[aria-label="Nome oggetto"]')!.value).toBe("Shield");
   expect(host.querySelector<HTMLSelectElement>('select[aria-label="Caratteristica modificata"]')!.value).toBe("ac");
   expect(host.querySelector<HTMLInputElement>('input[aria-label="Valore modificatore"]')!.value).toBe("+2");
+  // Il passaggio dal catalogo non fa dimenticare che l'oggetto è da salvare.
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  await click("Chiudi");
+  expect(confirm).toHaveBeenCalledTimes(1);
+  confirm.mockRestore();
   await act(async () => [...host.querySelectorAll<HTMLButtonElement>(".ui-dialog button")].find((button) => button.textContent === "Salva")!.click());
   await settle(1_700);
   expect(cloudSheet().sheet.inventory).toMatchObject([{ name: "Shield", count: 1, weight: 6, modifiers: [{ target: "ac", amount: 2 }], description: "Uno scudo." }]);

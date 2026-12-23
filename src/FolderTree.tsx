@@ -53,7 +53,7 @@ export function FolderTree<T extends Item>({ folders, items, canOrganize, onMove
 
 // Popup per creare, modificare o eliminare una cartella.
 export function FolderDialog({ draft, folders, onChange, onSave, onDelete, onClose }: { draft: FolderDraft | null; folders: JournalFolder[]; onChange: (draft: FolderDraft) => void; onSave: (draft: FolderDraft) => void; onDelete: (id: string) => void; onClose: () => void }) {
-  return <Dialog open={!!draft} title={draft?.id ? "Modifica cartella" : "Nuova cartella"} onClose={onClose}>{draft && <form className="action-form" onSubmit={(event) => { event.preventDefault(); if (draft.name.trim()) onSave(draft); }}>
+  return <Dialog confirmClose open={!!draft} title={draft?.id ? "Modifica cartella" : "Nuova cartella"} onClose={onClose}>{draft && <form className="action-form" onSubmit={(event) => { event.preventDefault(); if (draft.name.trim()) onSave(draft); }}>
     <label><span>Nome</span><Input aria-label="Nome della cartella" autoFocus required value={draft.name} onChange={(event) => onChange({ ...draft, name: event.target.value })}/></label>
     <FolderPick label="Dentro la cartella" value={draft.parentId} targets={folderTargets(folders, draft.id ?? undefined).filter((target) => target.id !== draft.id)} onChange={(parentId) => onChange({ ...draft, parentId })}/>
     <div className="action-form-buttons">

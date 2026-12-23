@@ -10,6 +10,7 @@ Preferenze decise con l'utente. Valgono per ogni modifica futura.
 ## Schede personaggio
 
 - **Creare e modificare sempre in un popup.** Ogni sezione di ogni scheda (azioni, magie, risorse, competenze, buff/debuff, …) apre un `Dialog` per creare o modificare una voce. Niente form o campi di modifica aperti direttamente nella pagina. "Elimina" sta dentro il popup di modifica, non sulla riga.
+- **Niente modifiche perse chiudendo un popup.** Ogni `Dialog` che salva qualcosa ha `confirmClose`: dopo una modifica ×, Esc e clic fuori chiedono "Chiudere senza salvare?". "Annulla" chiude subito.
 - **Stessi tasti per tutte le sezioni.** Sulla riga di ogni voce, a destra, i pulsanti di `.entry-icons` con le icone di `src/icons.tsx`, come in Azioni e Magia:
   - `ChatIcon`, `aria-label="Mostra in chat <nome>"`, `title="Mostra in chat"`.
   - `EditIcon`, `aria-label="Modifica <nome>"`, `title="Modifica"`, visibile solo a chi può modificare la scheda.

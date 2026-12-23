@@ -25,7 +25,7 @@ export function ArmorClassControl({ sheet, dexMod, editable, onUpdate }: { sheet
     {editable
       ? <button className="metric metric-explained" title={title} onClick={() => setDraft({ auto, ac: String(total - buffs), base: String(sheet.combat.acBase ?? 10) })}>{content}</button>
       : <div className="metric metric-explained" title={title}>{content}</div>}
-    <Dialog open={draft !== null} title="Classe armatura" description={title.split("\n").slice(1).join(" · ")} onClose={() => setDraft(null)}>{draft && <form className="action-form" onSubmit={(event) => { event.preventDefault(); save(); }}>
+    <Dialog confirmClose open={draft !== null} title="Classe armatura" description={title.split("\n").slice(1).join(" · ")} onClose={() => setDraft(null)}>{draft && <form className="action-form" onSubmit={(event) => { event.preventDefault(); save(); }}>
       <label className="action-form-check"><input type="checkbox" checked={draft.auto} onChange={(event) => setDraft({ ...draft, auto: event.target.checked })}/> Calcola automaticamente (come Roll20)</label>
       {draft.auto
         ? <label><span>Base senza armatura</span><Input aria-label="Base CA senza armatura" type="number" value={draft.base} onChange={(event) => setDraft({ ...draft, base: event.target.value })}/><small className="muted">Con un'armatura equipaggiata (modificatore "Armatura leggera/media/pesante (CA base)" dell'oggetto) vale la sua CA + DES (max +2 media, niente pesante). Scudi, oggetti e buff si sommano.</small></label>

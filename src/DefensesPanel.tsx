@@ -43,7 +43,7 @@ export function DefensesPanel({ sheet, onUpdate, onShare, editable }: { sheet: C
         </span>
       </li>)}</ul></dd></div>; })}
     </dl> : <p className="muted">Nessuna resistenza, immunità o senso speciale.</p>}
-    <Dialog open={draft !== null} title={draft?.id ? "Modifica difesa o senso" : "Nuova difesa o senso"} onClose={() => setDraft(null)}>{draft && <form className="action-form" onSubmit={(event) => { event.preventDefault(); save(); }}>
+    <Dialog confirmClose open={draft !== null} title={draft?.id ? "Modifica difesa o senso" : "Nuova difesa o senso"} onClose={() => setDraft(null)}>{draft && <form className="action-form" onSubmit={(event) => { event.preventDefault(); save(); }}>
       <label><span>Nome</span><Input aria-label="Nome difesa" value={draft.name} autoFocus placeholder="Fuoco, Avvelenato, Scurovisione, Volo…" onChange={(event) => setDraft({ ...draft, name: event.target.value })}/></label>
       <label><span>Tipo</span><Select aria-label="Tipo difesa" value={draft.type} onChange={(event) => setDraft({ ...draft, type: event.target.value as DefenseType })}>{Object.entries(TYPE_LABELS).map(([value, text]) => <option key={value} value={value}>{text}</option>)}</Select></label>
       {hasMeters(draft.type) && <label><span>Distanza (m)</span><Input aria-label="Distanza difesa" inputMode="decimal" value={draft.meters} placeholder="18" onChange={(event) => setDraft({ ...draft, meters: event.target.value })}/></label>}

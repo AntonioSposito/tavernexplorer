@@ -20,7 +20,7 @@ export function ResourceDialog({ sheet, counter, onUpdate, onClose }: { sheet: C
   const [deleting, setDeleting] = useState<ResourceCounter | null>(null);
   const isNew = counter !== null && !(sheet.counters ?? []).some((item) => item.id === counter.id);
   return <>
-    <Dialog open={counter !== null} title={isNew ? "Nuova risorsa" : "Modifica risorsa"} onClose={onClose}>{counter && <ResourceForm key={counter.id} sheet={sheet} counter={counter} isNew={isNew} onUpdate={onUpdate} onClose={onClose} onDelete={isNew ? undefined : () => { setDeleting(counter); onClose(); }}/>}</Dialog>
+    <Dialog confirmClose open={counter !== null} title={isNew ? "Nuova risorsa" : "Modifica risorsa"} onClose={onClose}>{counter && <ResourceForm key={counter.id} sheet={sheet} counter={counter} isNew={isNew} onUpdate={onUpdate} onClose={onClose} onDelete={isNew ? undefined : () => { setDeleting(counter); onClose(); }}/>}</Dialog>
     <Dialog open={deleting !== null} title="Eliminare la risorsa?" description={`${deleting?.name || "Risorsa senza nome"} verrà rimossa dalla scheda.`} onClose={() => setDeleting(null)}><div className="rest-actions"><Button variant="outline" onClick={() => setDeleting(null)}>Annulla</Button><Button variant="destructive" onClick={() => { const id = deleting?.id; if (id) onUpdate((next) => deleteCounter(next, id)); setDeleting(null); }}>Elimina</Button></div></Dialog>
   </>;
 }

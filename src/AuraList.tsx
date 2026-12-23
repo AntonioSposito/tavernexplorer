@@ -28,7 +28,7 @@ export function AuraList({ auras, editable, onChange, onShare }: { auras: TokenA
         {editable && <button aria-label={`Modifica ${aura.name}`} title="Modifica" onClick={() => setDraft({ aura, isNew: false })}><EditIcon/></button>}
       </span>
     </div>)}
-    <Dialog open={draft !== null} title={draft?.isNew ? "Nuova aura" : "Modifica aura"} onClose={() => setDraft(null)}>{draft && <div className="action-form">
+    <Dialog confirmClose open={draft !== null} title={draft?.isNew ? "Nuova aura" : "Modifica aura"} onClose={() => setDraft(null)}>{draft && <div className="action-form">
       <label><span>Nome</span><Input aria-label="Nome aura" value={draft.aura.name} autoFocus placeholder="Aura of Protection, Spirit Guardians…" onChange={(event) => edit({ name: event.target.value })}/></label>
       <label><span>Raggio in ft, dal bordo del token</span><Input aria-label="Raggio aura" type="number" min="1" step="5" value={draft.aura.radius || ""} onChange={(event) => edit({ radius: Math.max(0, Number(event.target.value) || 0) })}/></label>
       <div className="form-field"><span>Colore</span><div className="aura-colors">

@@ -31,12 +31,12 @@ export function XpControl({ sheet, editable, onUpdate, onNotice }: { sheet: Char
       ? <button type="button" className="xp-control" aria-label={`Modifica esperienza di ${sheet.name}`} title="Modifica esperienza" onClick={() => { setAmount(""); setTotal(String(xp)); setOpen(true); }}>{bar}</button>
       : <div className="xp-control">{bar}</div>}
     {editable && sheet.identity.level < 20 && <button type="button" className={`level-up-open${readyFor != null ? " ready" : ""}`} onClick={() => setLevelingUp(true)}>↑ Sali di livello</button>}
-    <Dialog open={levelingUp} title={`Sali al livello ${sheet.identity.level + 1}`} description={sheet.name} onClose={() => setLevelingUp(false)}>{levelingUp && <LazyBoundary><LevelUpForm sheet={sheet} onClose={() => setLevelingUp(false)} onConfirm={(apply, next, notice) => {
+    <Dialog confirmClose open={levelingUp} title={`Sali al livello ${sheet.identity.level + 1}`} description={sheet.name} onClose={() => setLevelingUp(false)}>{levelingUp && <LazyBoundary><LevelUpForm sheet={sheet} onClose={() => setLevelingUp(false)} onConfirm={(apply, next, notice) => {
       onUpdate(apply);
       onNotice(`${sheet.name} sale al livello ${next.identity.level}`, notice);
       setLevelingUp(false);
     }}/></LazyBoundary>}</Dialog>
-    <Dialog open={open} title="Esperienza" description={`${sheet.name} · ${format(xp)} PE`} onClose={() => setOpen(false)}>
+    <Dialog confirmClose open={open} title="Esperienza" description={`${sheet.name} · ${format(xp)} PE`} onClose={() => setOpen(false)}>
       <div className="action-form">
         <label><span>PE da aggiungere o togliere</span><Input type="number" min="0" aria-label="PE da aggiungere o togliere" value={amount} autoFocus onChange={(event) => setAmount(event.target.value)}/></label>
         <div className="action-form-buttons"><Button type="button" variant="secondary" disabled={!added} onClick={() => save(xp - added)}>− Togli</Button><Button type="button" disabled={!added} onClick={() => save(xp + added)}>+ Aggiungi</Button></div>

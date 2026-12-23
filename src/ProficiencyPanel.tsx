@@ -78,7 +78,7 @@ export function ProficiencyPanel({ sheet, onUpdate, onRoll, onShare, editable }:
       {!proficiencies.length && !tools.length && <p className="muted">Nessuna competenza o linguaggio.</p>}
     </dl>}
     <Dialog open={asking !== null} title={`Tira ${asking?.name ?? ""}`} description="Scegli la caratteristica" onClose={() => setAsking(null)}><div className="ability-query">{Object.entries(ABILITY_LABELS).map(([key, label]) => <Button key={key} variant="outline" onClick={() => { if (asking) roll(asking, key); setAsking(null); }}>{label} {asking && signed(sum(toolParts(sheet, asking, key)))}</Button>)}</div></Dialog>
-    <Dialog open={draft !== null} title={draft?.id ? "Modifica competenza" : "Nuova competenza"} onClose={() => setDraft(null)}>{draft && <form className="action-form" onSubmit={(event) => { event.preventDefault(); save(); }}>
+    <Dialog confirmClose open={draft !== null} title={draft?.id ? "Modifica competenza" : "Nuova competenza"} onClose={() => setDraft(null)}>{draft && <form className="action-form" onSubmit={(event) => { event.preventDefault(); save(); }}>
       <label><span>Nome</span><Input aria-label="Nome competenza" value={draft.name} autoFocus onChange={(event) => setDraft({ ...draft, name: event.target.value })}/></label>
       <label><span>Tipo</span><Select aria-label="Tipo competenza" value={draft.kind} onChange={(event) => setDraft({ ...draft, kind: event.target.value as Kind })}>{Object.entries(KIND_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></label>
       {draft.kind === "TOOL" && <>

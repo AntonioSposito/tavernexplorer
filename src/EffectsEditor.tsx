@@ -38,7 +38,7 @@ export function EffectList({ effects, editable, onChange, onShare, round, rageBo
         {editable && <button aria-label={`Modifica ${effect.name}`} title="Modifica" onClick={() => setDraft({ effect: opened(effect), isNew: false })}><EditIcon/></button>}
       </span>
     </div>)}
-    <Dialog open={draft !== null} title={draft?.isNew ? "Nuovo effetto" : "Modifica effetto"} onClose={() => setDraft(null)}>{draft && <div className="action-form">
+    <Dialog confirmClose open={draft !== null} title={draft?.isNew ? "Nuovo effetto" : "Modifica effetto"} onClose={() => setDraft(null)}>{draft && <div className="action-form">
       <label><span>Effetto pronto</span><Select aria-label="Effetto pronto" value={EFFECT_CHOICES.some(([, choices]) => choices.some(([value]) => value === draft.effect.name)) ? draft.effect.name : ""} onChange={(event) => event.target.value && setDraft({ ...draft, effect: named(draft.effect, event.target.value, true) })}>
         <option value="">Nessuno, scrivo il nome</option>
         {EFFECT_CHOICES.map(([group, choices]) => <optgroup key={group} label={group}>{choices.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</optgroup>)}

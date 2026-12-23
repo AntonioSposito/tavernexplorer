@@ -91,7 +91,7 @@ export function Journal({ loading = false, entries, members, player, onAdd, onUp
       </div>
     </div>}</Dialog>
 
-    <Dialog open={!!noteDraft} title={noteDraft?.id ? "Modifica nota" : "Nuova nota"} onClose={() => setNoteDraft(null)}>{noteDraft && <form className="action-form" onSubmit={(event) => { event.preventDefault(); if (noteDraft.name.trim()) void saveNote(noteDraft); }}>
+    <Dialog confirmClose open={!!noteDraft} title={noteDraft?.id ? "Modifica nota" : "Nuova nota"} onClose={() => setNoteDraft(null)}>{noteDraft && <form className="action-form" onSubmit={(event) => { event.preventDefault(); if (noteDraft.name.trim()) void saveNote(noteDraft); }}>
       <label><span>Titolo</span><Input aria-label="Titolo della nota" autoFocus required value={noteDraft.name} onChange={(event) => setNoteDraft({ ...noteDraft, name: event.target.value })}/></label>
       <label><span>Testo</span><Textarea aria-label="Testo della nota" rows={10} value={noteDraft.body} onChange={(event) => setNoteDraft({ ...noteDraft, body: event.target.value })}/></label>
       {isGm && <>

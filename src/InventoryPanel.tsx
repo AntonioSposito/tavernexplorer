@@ -139,19 +139,18 @@ export function InventoryPanel({ sheet, onUpdate, onAdd, onShare, onCreateAction
       </>}
       {!sheet.inventory.length && <p className="muted">{shared ? "Nessun oggetto condiviso." : "Lo zaino è vuoto."}</p>}
     </Card>
-    <CatalogDialog open={picking} loading={catalog === null} title="Importa da 5e.tools" description={catalog === null ? "Caricamento da 5e.tools…" : typeof catalog === "string" ? catalog : `${catalog.length} oggetti · edizione 2024, poi 2014`} items={Array.isArray(catalog) ? catalog.map((entry) => ({ id: entry.id, label: entry.name, detail: entry.detail })) : []} selectedId="" onSelect={pick} onClose={() => setPicking(false)}/>
-    <Dialog open={moving !== null} title={`Sposta ${moving?.item.name ?? ""}`} onClose={() => setMoving(null)}>{moving && <form className="action-form" onSubmit={(event) => { event.preventDefault(); saveMove(); }}>
+    <Dialog confirmClose open={moving !== null} title={`Sposta ${moving?.item.name ?? ""}`} onClose={() => setMoving(null)}>{moving && <form className="action-form" onSubmit={(event) => { event.preventDefault(); saveMove(); }}>
       <TargetSelect targets={targets} value={moving.to} onChange={(to) => setMoving({ ...moving, to })}/>
       {moving.item.count != null && <label><span>Quantità (su {moving.item.count})</span><Input aria-label="Quantità da spostare" type="number" min="0" max={moving.item.count} step="any" value={moving.count} autoFocus onChange={(event) => setMoving({ ...moving, count: event.target.value })}/></label>}
       <div className="action-form-buttons"><Button type="button" variant="secondary" onClick={() => setMoving(null)}>Annulla</Button><Button type="submit" disabled={!canMove}>Sposta</Button></div>
     </form>}</Dialog>
-    <Dialog open={coinDraft !== null} title={`${coinVerb} monete`} onClose={() => setCoinDraft(null)}>{coinDraft && <form className="action-form" onSubmit={(event) => { event.preventDefault(); saveCoins(); }}>
+    <Dialog confirmClose open={coinDraft !== null} title={`${coinVerb} monete`} onClose={() => setCoinDraft(null)}>{coinDraft && <form className="action-form" onSubmit={(event) => { event.preventDefault(); saveCoins(); }}>
       <div className="coin-row">{COINS.map((key) => <label key={key} className={`coin coin-${key}`}><span>{COIN_LABELS[key]}</span><input type="number" min="0" aria-label={`${coinVerb} ${COIN_LABELS[key]}`} value={coinDraft.amount[key] ?? ""} onChange={(event) => setCoinDraft({ ...coinDraft, amount: { ...coinDraft.amount, [key]: event.target.value } })}/></label>)}</div>
       {coinDraft.to !== undefined ? <TargetSelect targets={targets} value={coinDraft.to} onChange={(to) => setCoinDraft({ ...coinDraft, to })}/> : <label><span>Motivo</span><Input aria-label="Motivo" value={coinDraft.reason} placeholder={coinDraft.spend ? "Locanda, pozione…" : "Bottino, ricompensa…"} onChange={(event) => setCoinDraft({ ...coinDraft, reason: event.target.value })}/></label>}
       <p className={coinResult ? "muted" : "entry-meta inventory-over"}>{coinResult ? `Borsa dopo: ${coinsText(coinResult)}` : "Monete insufficienti."}</p>
       <div className="action-form-buttons"><Button type="button" variant="secondary" onClick={() => setCoinDraft(null)}>Annulla</Button><Button type="submit" disabled={!coinResult || coinsValue(coinAmount) === 0}>{coinVerb}</Button></div>
     </form>}</Dialog>
-    <Dialog open={draft !== null && !picking} title={draft?.id ? "Modifica oggetto" : "Nuovo oggetto"} onClose={() => setDraft(null)}>{draft && <form className="action-form" onSubmit={(event) => { event.preventDefault(); save(); }}>
+    <Dialog confirmClose open={draft !== null} title={draft?.id ? "Modifica oggetto" : "Nuovo oggetto"} onClose={() => setDraft(null)}>{draft && <form className="action-form" onSubmit={(event) => { event.preventDefault(); save(); }}>
       {!draft.id && <Button type="button" variant="outline" className="import-5etools" onClick={openCatalog}><ImportIcon/> Importa da 5e.tools</Button>}
       <label><span>Nome</span><Input aria-label="Nome oggetto" value={draft.name} autoFocus onChange={(event) => setDraft({ ...draft, name: event.target.value })}/></label>
       <div className="action-form-row">
@@ -166,6 +165,8 @@ export function InventoryPanel({ sheet, onUpdate, onAdd, onShare, onCreateAction
       {draft.id && !shared && <div className="library-actions"><Button type="button" variant="outline" disabled={!draft.name.trim()} onClick={() => saveThen((item) => onCreateAction(actionFromItem(item, sheet)))}>Crea azione</Button><CreateResource disabled={!draft.name.trim()} counter={counterForItem(sheet, { id: draft.id })} onOpen={(counter) => saveThen((item) => onOpenResource(counter ?? counterFromItem(item)))}/></div>}
       <div className="action-form-buttons">{draft.id && <Button type="button" variant="destructive" onClick={() => remove(draft.id!)}>Elimina</Button>}<Button type="button" variant="secondary" onClick={() => setDraft(null)}>Annulla</Button><Button type="submit" disabled={!draft.name.trim()}>Salva</Button></div>
     </form>}</Dialog>
+    {/* Dopo il popup dell'oggetto, così resta sopra. */}
+    <CatalogDialog open={picking} loading={catalog === null} title="Importa da 5e.tools" description={catalog === null ? "Caricamento da 5e.tools…" : typeof catalog === "string" ? catalog : `${catalog.length} oggetti · edizione 2024, poi 2014`} items={Array.isArray(catalog) ? catalog.map((entry) => ({ id: entry.id, label: entry.name, detail: entry.detail })) : []} selectedId="" onSelect={pick} onClose={() => setPicking(false)}/>
   </div>;
 }
 

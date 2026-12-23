@@ -14,7 +14,7 @@ export function PartyXp({ characters, onGive }: { characters: CharacterSheet[]; 
   const give = () => { onGive(chosen, each); setOpen(false); };
   return <>
     <Button variant="outline" disabled={!characters.length} onClick={() => { setChosen(characters.map((sheet) => sheet.id)); setAmount(""); setSplit(true); setOpen(true); }}>Punti esperienza</Button>
-    <Dialog open={open} title="Dai PE al gruppo" onClose={() => setOpen(false)}>
+    <Dialog confirmClose open={open} title="Dai PE al gruppo" onClose={() => setOpen(false)}>
       <div className="action-form">
         <label><span>PE dell'incontro</span><Input type="number" min="0" aria-label="PE dell'incontro" value={amount} autoFocus onChange={(event) => setAmount(event.target.value)}/></label>
         <label className="action-form-check"><input type="checkbox" checked={split} onChange={(event) => setSplit(event.target.checked)}/> Dividi tra i PG scelti</label>

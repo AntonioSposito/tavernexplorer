@@ -64,11 +64,11 @@ export function LibraryPanel({ loading = false, entries, activeId, members, play
         </div>}
       </article>;
     })}
-    <Dialog open={newName !== null} title="Nuovo personaggio" description="Creazione guidata con le regole del PHB 2024, oppure scheda vuota di livello 1 da completare nella tab Modifica." onClose={() => setNewName(null)}>{newName !== null && <form className="action-form" onSubmit={(event) => { event.preventDefault(); if (!newName.trim()) return; setGuided(newName.trim()); setNewName(null); }}>
+    <Dialog confirmClose open={newName !== null} title="Nuovo personaggio" description="Creazione guidata con le regole del PHB 2024, oppure scheda vuota di livello 1 da completare nella tab Modifica." onClose={() => setNewName(null)}>{newName !== null && <form className="action-form" onSubmit={(event) => { event.preventDefault(); if (!newName.trim()) return; setGuided(newName.trim()); setNewName(null); }}>
       <label><span>Nome</span><Input aria-label="Nome del personaggio" autoFocus required value={newName} onChange={(event) => setNewName(event.target.value)}/></label>
       <div className="action-form-buttons"><Button type="button" variant="secondary" onClick={() => setNewName(null)}>Annulla</Button><Button type="button" variant="outline" disabled={!newName.trim()} onClick={() => { onCreate(createBlankSheet(newName.trim())); setNewName(null); }}>Scheda vuota</Button><Button type="submit">Creazione guidata</Button></div>
     </form>}</Dialog>
-    <Dialog open={guided !== null} title="Creazione guidata" description="Livello 1 · PHB 2024 (dati 5e.tools)" onClose={() => setGuided(null)}>{guided !== null && <LazyBoundary><CharacterWizard name={guided} onCreate={(sheet) => { onCreate(sheet); setGuided(null); }} onCancel={() => setGuided(null)}/></LazyBoundary>}</Dialog>
+    <Dialog confirmClose open={guided !== null} title="Creazione guidata" description="Livello 1 · PHB 2024 (dati 5e.tools)" onClose={() => setGuided(null)}>{guided !== null && <LazyBoundary><CharacterWizard name={guided} onCreate={(sheet) => { onCreate(sheet); setGuided(null); }} onCancel={() => setGuided(null)}/></LazyBoundary>}</Dialog>
     {loading && shown.length === 0 && <Skeleton/>}
     {!loading && shown.length === 0 && <p className="assign-empty">{isGm ? "Nessuna scheda: crea un personaggio o importa un export Roll20 o un TavernPack." : "Crea il tuo personaggio, oppure chiedi al GM di renderti visibile una scheda."}</p>}
   </div>;
