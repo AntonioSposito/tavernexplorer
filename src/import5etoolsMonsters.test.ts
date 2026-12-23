@@ -83,3 +83,10 @@ it("importa reazioni per round e usi delle azioni leggendarie; la frase c'è sol
   expect(monsterSectionNote({ ...orcus, legendaryUses: undefined }, "legendaryActions")).toContain("Uses: 3.");
   expect(monsterSectionNote({ ...orcus, legendaryUses: 0 }, "legendaryActions")).toBeUndefined();
 });
+
+it("velocità: la condizione resta accanto al valore e canHover non diventa una voce", () => {
+  const speed = (value: unknown) => import5eToolsMonsters({ monster: [{ name: "Voce", speed: value }] })[0].speed;
+  expect(speed({ walk: 5, fly: { number: 30, condition: "(hover)" }, canHover: true })).toBe("5 ft., fly 30 ft. (hover)");
+  expect(speed({ walk: 30, swim: 40 })).toBe("30 ft., swim 40 ft.");
+  expect(speed({ walk: 30, choose: { from: ["climb", "fly"], amount: 30 }, alternate: { walk: [{ number: 40 }] } })).toBe("30 ft.");
+});

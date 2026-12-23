@@ -169,11 +169,12 @@ function readAc(value: unknown): number {
 }
 
 function readSpeed(value: unknown): string {
-  const speed = obj(value);
-  return Object.entries(speed).map(([key, raw]) => {
+  // Senza un numero non è una velocità: "canHover": true (già scritto come condizione "(hover)"), "choose", "alternate".
+  return Object.entries(obj(value)).flatMap(([key, raw]) => {
     const amount = typeof raw === "object" ? obj(raw).number : raw;
-    return `${key === "walk" ? "" : `${key} `}${text(amount)} ft.`.trim();
-  }).filter((entry) => !entry.includes("undefined")).join(", ");
+    if (amount == null || typeof amount === "boolean") return [];
+    return `${key === "walk" ? "" : `${key} `}${text(amount)} ft. ${stripTags(text(obj(raw).condition))}`.trim();
+  }).join(", ");
 }
 
 function readType(value: unknown): string {
