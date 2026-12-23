@@ -1703,3 +1703,32 @@ Sostituisce TE-116 (2026-11-24).
 - Pesi misurati prima e dopo.
 
 **Test.** API: nessuna modifica, modifica, eliminazione, segno troppo vecchio, voci senza segno, due scritture contemporanee. Client: una risposta parziale non toglie né ricarica voci.
+
+## Mandare oggetti a tutti i PG
+
+---
+id: TE-121
+type: feature
+priority: medium
+status: todo
+order: 8100
+---
+
+Richiesta dell'utente (2026-12-17): "gli oggetti si devono poter mandare a tutti i pg". Confermato: un giocatore può scegliere come destinatario qualsiasi PG della stanza, non solo quelli che può modificare.
+
+**Stato.** "Sposta" elenca l'inventario comune e i soli PG modificabili da chi sposta (`inventoryTargets` in `src/App.tsx`, da `speakers`). Il GM vede già tutti i PG; un giocatore di solito vede solo il proprio. Anche `editable` in `src/cloudSheets.ts` rifiuta una scheda non modificabile. `api/sheets.ts` non controlla i permessi: il limite è solo nel client.
+
+**Da fare.**
+- Destinatari: tutti i PG della stanza, più l'inventario comune come oggi. L'oggetto parte solo da un inventario che si può modificare.
+- `change`: permettere di scrivere sulla scheda di destinazione senza permesso di modifica, solo per aggiungere l'oggetto. Le altre modifiche a quella scheda restano vietate.
+
+**Da decidere.**
+- I PG che il giocatore non può vedere: `library.entries` li esclude, e mostrarli nell'elenco ne rivela il nome.
+- Se vale anche per le monete, che usano lo stesso elenco di destinatari.
+
+**Accettazione.**
+- Un giocatore manda un oggetto al PG di un altro: sparisce dal suo inventario, compare nell'altro e il messaggio in chat indica da chi e a chi.
+- Lo stesso giocatore non può ancora modificare la scheda dell'altro né prenderne oggetti.
+- Se il salvataggio fallisce, l'oggetto torna al mittente con un avviso.
+
+**Test.** Invio a una scheda non modificabile, altra modifica alla stessa scheda rifiutata, salvataggio fallito.
