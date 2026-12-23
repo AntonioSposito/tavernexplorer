@@ -3,6 +3,7 @@ import { ATTACK_TYPES, attackReach } from "./attackReach";
 import { ABILITY_LABELS, ABILITY_SHORT, SKILL_ABILITIES } from "./constants";
 import { MONSTER_ABILITIES, monsterDamages, monsterHasBonusActions, monsterLegendaryUses, MONSTER_DETAILS, MONSTER_SKILLS, monsterProficiency, monsterReactionUses, monsterSkillLabel, monsterSlots, monsterSpellStats, monsterTokenSize, monsterXp, type MonsterSection } from "./monsterSheet";
 import type { ActionEntry, AttackType, MonsterSheet, MonsterSpellcasting } from "./types";
+import { TokenImagePicker } from "./TokenImagePicker";
 import { Button, Input, Select, Textarea } from "./ui";
 
 const whole = (value: string) => Math.trunc(Number(value)) || 0;
@@ -27,6 +28,7 @@ export function MonsterForm({ monster, onSave, onCancel }: { monster: MonsterShe
   const proficient = (field: "saves" | "skills", key: string, ability: string, label: string) => <input type="checkbox" aria-label={`Competente ${label}`} checked={draft[field][key] != null} onChange={(event) => set({ [field]: optional(draft[field], key, event.target.checked ? String(mod(ability) + monsterProficiency(draft)) : "") })}/>;
   return <form className="action-form" onSubmit={(event) => { event.preventDefault(); if (draft.name.trim()) onSave({ ...draft, name: draft.name.trim(), ...Object.fromEntries(MONSTER_DETAILS.map(([key]) => [key, draft[key]?.trim() || undefined])) }); }}>
     <label><span>Nome</span><Input aria-label="Nome del mostro" autoFocus required value={draft.name} onChange={(event) => set({ name: event.target.value })}/></label>
+    <TokenImagePicker name={draft.name} image={draft.image} onChange={(image) => setDraft((current) => ({ ...current, image }))}/>
     <div className="action-form-row">
       <label><span>Taglia</span><Input aria-label="Taglia" value={draft.size} onChange={(event) => set({ size: event.target.value })}/></label>
       <label><span>Tipo</span><Input aria-label="Tipo" value={draft.creatureType} onChange={(event) => set({ creatureType: event.target.value })}/></label>

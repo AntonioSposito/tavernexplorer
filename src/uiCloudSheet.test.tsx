@@ -127,6 +127,28 @@ it("l'immagine token si sceglie dalle immagini Owlbear e si toglie", async () =>
   expect(cloudSheet().sheet.avatar).toBeUndefined();
 });
 
+it("l'immagine token di un mostro si cambia dal popup Modifica, si toglie e con Annulla resta com'era", async () => {
+  await act(async () => root.render(<App/>));
+  await settle();
+  await click("Bestiario");
+  await click("Nuovo mostro");
+  await type('input[aria-label="Nome del mostro"]', "Bandito");
+  await click("Scegli immagine token");
+  await click("Salva");
+  const stored = () => JSON.parse(localStorage.getItem(STORAGE_MONSTERS) ?? "[]")[0];
+  expect(stored()).toMatchObject({ name: "Bandito", image: "https://owlbear.example/token.png" });
+  expect(host.querySelector<HTMLImageElement>(".statblock-head img")?.src).toBe("https://owlbear.example/token.png");
+  await click("Modifica");
+  await click("Rimuovi immagine");
+  await click("Annulla");
+  expect(stored().image).toBe("https://owlbear.example/token.png");
+  await click("Modifica");
+  await click("Rimuovi immagine");
+  await click("Salva");
+  expect(stored()).not.toHaveProperty("image");
+  expect(host.querySelector(".statblock-head img")).toBeNull();
+});
+
 it("la Libreria si ordina in ordine alfabetico e si cerca come il bestiario", async () => {
   for (const name of ["Zeno", "ada", "Berto"]) {
     const sheet = importRoll20({ character: { name }, normalized: { identity: { character_name: name } } });
