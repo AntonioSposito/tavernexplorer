@@ -741,6 +741,23 @@ it("prepara un incantesimo e avvisa il tavolo in chat", async () => {
   expect([...host.querySelectorAll(".r20-alert")].map((alert) => alert.textContent)).toEqual(["⚠ Sonno (livello 1) preparato", "⚠ Sonno (livello 1) preparato"]);
 });
 
+it("gli incantesimi mostrano i tag accanto al nome; un innato non si prepara", async () => {
+  const sheet = importRoll20({ character: { name: "Maga" }, normalized: { identity: { character_name: "Maga" } } });
+  sheet.spells = [
+    { id: "mask", name: "Camuffare se stesso", level: 1, prepared: false, innate: "a volontà", ritual: false, concentration: false },
+    { id: "alarm", name: "Allarme", level: 1, prepared: true, alwaysPrepared: true, ritual: true, concentration: true },
+    { id: "sleep", name: "Sonno", level: 1, prepared: false, ritual: false, concentration: false },
+  ];
+  await apiFetch("/api/sheets", { method: "PUT", body: JSON.stringify({ room: "r1", rev: 0, entry: { kind: "pc", sheet, acl: { view: [], edit: [] }, updatedBy: "GM" } }) });
+  await act(async () => root.render(<App/>));
+  await settle();
+  await click("Magia");
+  const rows = [...host.querySelectorAll(".entry")];
+  expect(rows.map((row) => [...row.querySelectorAll(".entry-name .inventory-mods span")].map((tag) => tag.textContent))).toEqual([["Innato: a volontà"], ["Concentrazione", "Rituale", "Sempre preparato"], []]);
+  expect(rows.map((row) => !!row.querySelector(".prepared-toggle"))).toEqual([false, true, true]);
+  expect(rows.map((row) => row.classList.contains("unprepared"))).toEqual([false, false, true]);
+});
+
 it("lanciare un incantesimo non preparato mostra l'avviso in chat", async () => {
   const sheet = importRoll20({ character: { name: "Maga" }, normalized: { identity: { character_name: "Maga" } } });
   sheet.spellcasting.slots = { level_1: { total: 2, used: 0 } };

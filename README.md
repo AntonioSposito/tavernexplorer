@@ -171,6 +171,8 @@ viceversa, solo quando il GM ha la stanza aperta in Owlbear.
   e toglie un livello di Indebolimento secondo il profilo di regole. Per la Magia del Patto si può scegliere il
   recupero degli slot al riposo breve. Ogni riposo richiede conferma e viene
   registrato nei messaggi con la visibilità selezionata.
+- Accanto al nome di un incantesimo i tag Innato (con gli usi scritti nel campo, es. `a volontà`), Concentrazione,
+  Rituale e Sempre preparato. Un incantesimo innato si lancia senza slot e non si prepara; gli usi non si contano da soli.
 - Collegamento token/scheda: metadata del token. Nella tab **Turni** il GM vede
   tutti i token dello strato Personaggi della scena, inclusi quelli senza
   scheda. Può cercare un token e collegarlo a una scheda del party o a un mostro
@@ -311,7 +313,7 @@ La GitHub Action esegue build, lint e test su ogni push a `main` e sulle pull
 request; su un fork i workflow vanno prima abilitati nella tab Actions di GitHub. Il
 progetto Vercel collegato a GitHub pubblica automaticamente i push su `main`.
 
-## Limiti della versione 0.71.0
+## Limiti della versione 0.72.0
 
 - L'importatore richiede il blocco `normalized` di `roll20-sheet-export`.
 - Le formule ricavate dalle descrizioni vengono segnalate nelle note d'import.
