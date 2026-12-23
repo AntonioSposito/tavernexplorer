@@ -104,7 +104,7 @@ export function Journal({ loading = false, entries, members, player, onAdd, onUp
       <div className="action-form-buttons">
         {isGm && noteDraft.id && <Button type="button" variant="destructive" onClick={() => { if (window.confirm(`Eliminare la nota “${noteDraft.name}”?`)) void onRemove(noteDraft.id!).then(() => setNoteDraft(null)); }}>Elimina</Button>}
         <Button type="button" variant="secondary" onClick={() => setNoteDraft(null)}>Annulla</Button>
-        <Button type="submit">Salva</Button>
+        <Button type="submit" data-save>Salva</Button>
       </div>
     </form>}</Dialog>
 

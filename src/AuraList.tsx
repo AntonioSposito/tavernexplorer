@@ -35,7 +35,7 @@ export function AuraList({ auras, editable, onChange, onShare }: { auras: TokenA
         {AURA_COLORS.map(([color, name]) => <button key={color} type="button" aria-label={name} title={name} aria-pressed={draft.aura.color === color} style={{ background: color }} onClick={() => edit({ color })}/>)}
         <Input aria-label="Altro colore" title="Altro colore" className="aura-color" type="color" value={draft.aura.color} onChange={(event) => edit({ color: event.target.value })}/>
       </div></div>
-      <div className="action-form-buttons">{!draft.isNew && <Button type="button" variant="destructive" onClick={() => { onChange(auras.filter((item) => item.id !== draft.aura.id)); setDraft(null); }}>Elimina</Button>}<Button type="button" variant="secondary" onClick={() => setDraft(null)}>Annulla</Button><Button type="button" disabled={!draft.aura.radius} onClick={save}>Salva</Button></div>
+      <div className="action-form-buttons">{!draft.isNew && <Button type="button" variant="destructive" onClick={() => { onChange(auras.filter((item) => item.id !== draft.aura.id)); setDraft(null); }}>Elimina</Button>}<Button type="button" variant="secondary" onClick={() => setDraft(null)}>Annulla</Button><Button type="button" data-save disabled={!draft.aura.radius} onClick={save}>Salva</Button></div>
     </div>}</Dialog>
   </>;
 }

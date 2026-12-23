@@ -73,7 +73,7 @@ export function MonsterForm({ monster, onSave, onCancel }: { monster: MonsterShe
         <p className="form-note">CD {monsterSpellStats(draft, cast).saveDc} · attacco {signed(monsterSpellStats(draft, cast).attackBonus)} · {Object.keys(cast.slots).length ? `slot fino al ${Object.keys(cast.slots).length}° livello` : "nessuno slot"}</p>
       </>}
     </fieldset>
-    <div className="action-form-buttons"><Button type="button" variant="secondary" onClick={onCancel}>Annulla</Button><Button type="submit">Salva</Button></div>
+    <div className="action-form-buttons"><Button type="button" variant="secondary" onClick={onCancel}>Annulla</Button><Button type="submit" data-save>Salva</Button></div>
   </form>;
 }
 
@@ -104,6 +104,6 @@ export function MonsterEntryForm({ entry, section, onSave, onCancel, onDelete }:
       <label><span>Tipo di danno{suffix}</span><Input aria-label={`Tipo di danno${suffix}`} value={row.type} onChange={(event) => setRow(index, { type: event.target.value })}/></label>
     </div>; })}
     <label><span>Descrizione</span><Textarea aria-label="Descrizione voce" rows={6} value={draft.description ?? ""} onChange={(event) => set({ description: event.target.value })}/></label>
-    <div className="action-form-buttons">{onDelete && <Button type="button" variant="destructive" onClick={onDelete}>Elimina</Button>}<Button type="button" variant="secondary" onClick={onCancel}>Annulla</Button><Button type="submit">Salva</Button></div>
+    <div className="action-form-buttons">{onDelete && <Button type="button" variant="destructive" onClick={onDelete}>Elimina</Button>}<Button type="button" variant="secondary" onClick={onCancel}>Annulla</Button><Button type="submit" data-save>Salva</Button></div>
   </form>;
 }

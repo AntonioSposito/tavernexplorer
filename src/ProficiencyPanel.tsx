@@ -88,7 +88,7 @@ export function ProficiencyPanel({ sheet, onUpdate, onRoll, onShare, editable }:
           <label><span>Mod</span><Input type="number" aria-label="Mod strumento" value={draft.mods} onChange={(event) => setDraft({ ...draft, mods: Math.trunc(Number(event.target.value)) || 0 })}/></label>
         </div>
       </>}
-      <div className="action-form-buttons">{draft.id && <Button type="button" variant="destructive" onClick={() => remove(draft.id!)}>Elimina</Button>}<Button type="button" variant="secondary" onClick={() => setDraft(null)}>Annulla</Button><Button type="submit" disabled={!draft.name.trim()}>Salva</Button></div>
+      <div className="action-form-buttons">{draft.id && <Button type="button" variant="destructive" onClick={() => remove(draft.id!)}>Elimina</Button>}<Button type="button" variant="secondary" onClick={() => setDraft(null)}>Annulla</Button><Button type="submit" data-save disabled={!draft.name.trim()}>Salva</Button></div>
     </form>}</Dialog>
   </Card>;
 }

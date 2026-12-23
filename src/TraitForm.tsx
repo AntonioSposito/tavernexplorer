@@ -32,6 +32,6 @@ export function TraitForm({ trait, onSave, onCancel, onDelete }: { trait: TraitE
     </div>
     <div className="item-modifiers"><span>Modificatori (sempre attivi)</span><ModifierEditor rollModes modifiers={draft.modifiers ?? []} onChange={(modifiers) => setDraft({ ...draft, modifiers })}/></div>
     <label><span>Descrizione</span><Textarea aria-label="Descrizione tratto" value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })}/></label>
-    <div className="action-form-buttons">{onDelete && <Button type="button" variant="destructive" onClick={onDelete}>Elimina</Button>}<Button type="button" variant="secondary" onClick={onCancel}>Annulla</Button><Button type="submit" disabled={!draft.name.trim()}>Salva</Button></div>
+    <div className="action-form-buttons">{onDelete && <Button type="button" variant="destructive" onClick={onDelete}>Elimina</Button>}<Button type="button" variant="secondary" onClick={onCancel}>Annulla</Button><Button type="submit" data-save disabled={!draft.name.trim()}>Salva</Button></div>
   </form>;
 }

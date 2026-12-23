@@ -30,7 +30,7 @@ export function ArmorClassControl({ sheet, dexMod, editable, onUpdate }: { sheet
       {draft.auto
         ? <label><span>Base senza armatura</span><Input aria-label="Base CA senza armatura" type="number" value={draft.base} onChange={(event) => setDraft({ ...draft, base: event.target.value })}/><small className="muted">Con un'armatura equipaggiata (modificatore "Armatura leggera/media/pesante (CA base)" dell'oggetto) vale la sua CA + DES (max +2 media, niente pesante). Scudi, oggetti e buff si sommano.</small></label>
         : <label><span>CA (senza buff e tratti)</span><Input aria-label="CA manuale" type="number" value={draft.ac} onChange={(event) => setDraft({ ...draft, ac: event.target.value })}/><small className="muted">Gli oggetti equipaggiati ora sono compresi; i buff attivi, i modificatori dei tratti e gli oggetti cambiati dopo si sommano.</small></label>}
-      <div className="action-form-buttons"><Button type="button" variant="secondary" onClick={() => setDraft(null)}>Annulla</Button><Button type="submit">Salva</Button></div>
+      <div className="action-form-buttons"><Button type="button" variant="secondary" onClick={() => setDraft(null)}>Annulla</Button><Button type="submit" data-save>Salva</Button></div>
     </form>}</Dialog>
   </>;
 }

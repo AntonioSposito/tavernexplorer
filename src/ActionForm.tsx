@@ -125,7 +125,7 @@ export function ActionForm({ action, sheet, onSave, onCancel, onDelete }: { acti
     <div className="action-form-buttons">
       {onDelete && <Button type="button" variant="destructive" onClick={() => { if (window.confirm(`Eliminare ${draft.name || "questa azione"}?`)) onDelete(); }}>Elimina</Button>}
       <Button type="button" variant="secondary" onClick={onCancel}>Annulla</Button>
-      <Button type="submit">Salva</Button>
+      <Button type="submit" data-save>Salva</Button>
     </div>
   </form>;
 }

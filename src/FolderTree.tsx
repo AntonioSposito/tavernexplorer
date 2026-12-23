@@ -59,7 +59,7 @@ export function FolderDialog({ draft, folders, onChange, onSave, onDelete, onClo
     <div className="action-form-buttons">
       {draft.id && <Button type="button" variant="destructive" onClick={() => { if (window.confirm(`Eliminare la cartella “${draft.name}”? Il suo contenuto sale di un livello.`)) onDelete(draft.id!); }}>Elimina</Button>}
       <Button type="button" variant="secondary" onClick={onClose}>Annulla</Button>
-      <Button type="submit">Salva</Button>
+      <Button type="submit" data-save>Salva</Button>
     </div>
   </form>}</Dialog>;
 }
