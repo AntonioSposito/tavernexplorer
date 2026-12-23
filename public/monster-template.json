@@ -1,0 +1,62 @@
+{
+  "_meta": {
+    "sources": [
+      { "json": "HomebrewTE", "abbreviation": "HB", "full": "TavernExplorer Homebrew", "authors": ["GM"], "version": "1.0" }
+    ]
+  },
+  "monster": [
+    {
+      "name": "Ashen Warden",
+      "source": "HomebrewTE",
+      "page": 0,
+      "size": ["L"],
+      "type": { "type": "undead", "tags": ["warlock"] },
+      "alignment": ["L", "E"],
+      "ac": [{ "ac": 17, "from": ["natural armor"] }],
+      "hp": { "average": 142, "formula": "15d10 + 60" },
+      "speed": { "walk": 30, "fly": 40 },
+      "str": 18, "dex": 14, "con": 18, "int": 12, "wis": 15, "cha": 18,
+      "save": { "con": "+8", "wis": "+6" },
+      "skill": { "perception": "+6", "intimidation": "+8" },
+      "senses": ["darkvision 120 ft."],
+      "passive": 16,
+      "vulnerable": ["radiant"],
+      "resist": ["cold", { "resist": ["bludgeoning", "piercing", "slashing"], "note": "from nonmagical attacks" }],
+      "immune": ["fire", "poison"],
+      "conditionImmune": ["charmed", "poisoned"],
+      "languages": ["Common", "Infernal"],
+      "cr": "10",
+      "trait": [
+        { "name": "Magic Resistance", "entries": ["The warden has advantage on saving throws against spells and other magical effects."] }
+      ],
+      "spellcasting": [
+        {
+          "name": "Spellcasting",
+          "type": "spellcasting",
+          "ability": "cha",
+          "displayAs": "action",
+          "headerEntries": ["The warden casts one of the following spells, using Charisma as the spellcasting ability (spell save {@dc 16}, {@hit 8} to hit with spell attacks):"],
+          "will": ["{@spell detect magic}", "{@spell mage hand}"],
+          "daily": { "2e": ["{@spell fireball}", "{@spell counterspell}"], "1": ["{@spell banishment}"] }
+        }
+      ],
+      "action": [
+        { "name": "Multiattack", "entries": ["The warden makes two Cinder Blade attacks."] },
+        { "name": "Cinder Blade", "entries": ["{@atkr m} {@hit 8}, reach 10 ft. {@h}13 ({@damage 2d8 + 4}) Slashing damage plus 7 ({@damage 2d6}) Fire damage."] },
+        { "name": "Ember Bolt", "entries": ["{@atkr r} {@hit 8}, range 120 ft. {@h}17 ({@damage 3d8 + 4}) Fire damage."] },
+        { "name": "Ash Breath {@recharge 5}", "entries": ["{@actSave con} {@dc 16}, each creature in a 30-foot cone. {@actSaveFail} 36 ({@damage 8d8}) Fire damage. {@actSaveSuccess} Half damage."] }
+      ],
+      "bonus": [
+        { "name": "Smoke Step", "entries": ["The warden teleports up to 30 feet to an unoccupied space it can see."] }
+      ],
+      "reaction": [
+        { "name": "Parry", "entries": ["{@actTrigger} The warden is hit by a melee attack roll while holding a weapon. {@actResponse} The warden adds 4 to its AC against that attack, possibly causing it to miss."] }
+      ],
+      "legendaryActions": 3,
+      "legendary": [
+        { "name": "Move", "entries": ["The warden moves up to half its Speed without provoking opportunity attacks."] },
+        { "name": "Strike", "entries": ["The warden makes one Cinder Blade attack."] }
+      ]
+    }
+  ]
+}

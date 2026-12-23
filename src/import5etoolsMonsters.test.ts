@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import template from "../public/monster-template.json";
 import { import5eToolsMonsters } from "./import5etools";
 import { monsterHasBonusActions, monsterProficiency, monsterReactionUses, monsterSectionNote, monsterTokenSize, monsterXp } from "./monsterSheet";
 
@@ -89,4 +90,12 @@ it("velocità: la condizione resta accanto al valore e canHover non diventa una 
   expect(speed({ walk: 5, fly: { number: 30, condition: "(hover)" }, canHover: true })).toBe("5 ft., fly 30 ft. (hover)");
   expect(speed({ walk: 30, swim: 40 })).toBe("30 ft., swim 40 ft.");
   expect(speed({ walk: 30, choose: { from: ["climb", "fly"], amount: 30 }, alternate: { walk: [{ number: 40 }] } })).toBe("30 ft.");
+});
+
+it("il template scaricabile dal Bestiario si importa in tutte le sezioni", () => {
+  const [monster] = import5eToolsMonsters(template);
+  expect(monster).toMatchObject({ name: "Ashen Warden", ac: 17, challengeRating: "10", speed: "30 ft., fly 40 ft.", legendaryUses: 3, importWarnings: [], spellcasting: { ability: "charisma", dcModifier: 0, attackModifier: 0 } });
+  expect(monster.actions[1]).toMatchObject({ name: "Cinder Blade", attackBonus: 8, damage: "2d8+4+2d6", damageType: "Slashing / Fire" });
+  expect(monster.actions[3]).toMatchObject({ name: "Ash Breath (Recharge 5–6)", saveDc: 16, damage: "8d8" });
+  expect([monster.traits, monster.actions, monster.bonusActions, monster.reactions, monster.legendaryActions, monster.spells].map((list) => list?.length)).toEqual([1, 5, 1, 1, 2, 5]);
 });

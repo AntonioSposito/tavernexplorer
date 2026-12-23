@@ -213,6 +213,8 @@ viceversa, solo quando il GM ha la stanza aperta in Owlbear.
   uno o piu' mostri. Solo quelli selezionati vengono salvati e caricati come
   token `CHARACTER` con il nome del mostro. Quando il mirror non espone
   l'immagine viene generato un token di riserva con le iniziali del mostro.
+  **Scarica template mostro** dà un file di esempio in formato 5e.tools
+  (`public/monster-template.json`) da compilare per i mostri personalizzati.
 - Nuovi messaggi e risultati: broadcast effimero Owlbear e `/api/messages`
   (Redis), riletto ogni 15 secondi da telefono e Owlbear.
 
@@ -313,7 +315,7 @@ La GitHub Action esegue build, lint e test su ogni push a `main` e sulle pull
 request; su un fork i workflow vanno prima abilitati nella tab Actions di GitHub. Il
 progetto Vercel collegato a GitHub pubblica automaticamente i push su `main`.
 
-## Limiti della versione 0.72.2
+## Limiti della versione 0.73.0
 
 - L'importatore richiede il blocco `normalized` di `roll20-sheet-export`.
 - Le formule ricavate dalle descrizioni vengono segnalate nelle note d'import.
